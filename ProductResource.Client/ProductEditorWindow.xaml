@@ -1,0 +1,14 @@
+<Window x:Class="ProductResource.Client.ProductEditorWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="产品资料" Width="620" Height="700" MinHeight="600" WindowStartupLocation="CenterOwner" Background="#F3F6FB">
+ <Grid Margin="24"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><ScrollViewer><StackPanel>
+  <TextBlock Text="产品资料" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,16"/>
+  <TextBlock Text="内部 SKU"/><TextBox x:Name="Sku" Padding="8" Margin="0,5,0,12"/>
+  <TextBlock Text="产品名称"/><TextBox x:Name="ProductName" Padding="8" Margin="0,5,0,12"/>
+  <TextBlock Text="品牌"/><ComboBox x:Name="Brand" IsEditable="True" Padding="8" Margin="0,5,0,12"/>
+  <TextBlock Text="类别"/><ComboBox x:Name="Category" IsEditable="True" Padding="8" Margin="0,5,0,12"/>
+  <TextBlock Text="OE 号（每行或分号分隔）"/><TextBox x:Name="Oes" Height="100" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="8" Margin="0,5,0,12"/>
+  <TextBlock Text="产品描述"/><TextBox x:Name="Description" Height="120" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="8" Margin="0,5,0,12"/>
+  <CheckBox x:Name="IsEnabledBox" Content="启用" IsChecked="True" Margin="0,4,0,14"/>
+  <TextBlock Text="图片 URL"/><TextBox x:Name="ImageUrl" Padding="8" Margin="0,5,0,10"/>
+  <WrapPanel><Button Content="添加产品图片" Padding="12,7" Click="AddImages_Click"/><TextBlock x:Name="ImagesLabel" VerticalAlignment="Center" Margin="10,0" Text="尚未选择图片"/></WrapPanel>
+ </StackPanel></ScrollViewer><WrapPanel Grid.Row="1" HorizontalAlignment="Right" Margin="0,16,0,0"><Button Content="取消" IsCancel="True" Padding="16,8"/><Button Content="保存" IsDefault="True" Padding="16,8" Margin="8,0,0,0" Click="Save_Click"/></WrapPanel></Grid>
+</Window>

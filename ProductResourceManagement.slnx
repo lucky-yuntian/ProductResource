@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="ProductResource.Client/ProductResource.Client.csproj" />
+  <Project Path="ProductResource.Contracts/ProductResource.Contracts.csproj" />
+  <Project Path="ProductResource.Server/ProductResource.Server.csproj" />
+  <Project Path="ProductResource.Tests/ProductResource.Tests.csproj" />
+</Solution>

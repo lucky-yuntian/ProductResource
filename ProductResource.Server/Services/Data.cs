@@ -15,13 +15,14 @@ public sealed class CategoryEntity { public long Id { get; set; } public string 
 public sealed class ProductFieldEntity { public long Id { get; set; } public string Name { get; set; } = ""; public string Type { get; set; } = "Text"; public bool IsActive { get; set; } = true; public List<ProductFieldOptionEntity> Options { get; set; } = []; }
 public sealed class ProductFieldOptionEntity { public long Id { get; set; } public long FieldId { get; set; } public ProductFieldEntity Field { get; set; } = null!; public string Name { get; set; } = ""; public bool IsActive { get; set; } = true; }
 public sealed class ProductFieldValueEntity { public long Id { get; set; } public long ProductId { get; set; } public ProductEntity Product { get; set; } = null!; public long FieldId { get; set; } public ProductFieldEntity Field { get; set; } = null!; public string Value { get; set; } = ""; }
-public sealed class UserEntity { public long Id { get; set; } public string Username { get; set; } = ""; public string PasswordHash { get; set; } = ""; public string Role { get; set; } = "Employee"; public bool IsActive { get; set; } = true; public string PermissionsJson { get; set; } = "[\"products\"]"; public string ProductListColumnsJson { get; set; } = "[]"; public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
+public sealed class RoleEntity { public long Id { get; set; } public string Name { get; set; } = ""; public string PermissionsJson { get; set; } = "[]"; public bool IsSystemRole { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; public List<UserEntity> Users { get; set; } = []; }
+public sealed class UserEntity { public long Id { get; set; } public string Username { get; set; } = ""; public string DisplayName { get; set; } = ""; public string PasswordHash { get; set; } = ""; public string Role { get; set; } = "Employee"; public long? RoleId { get; set; } public RoleEntity? AssignedRole { get; set; } public bool IsAdministrator { get; set; } public bool IsActive { get; set; } = true; public string PermissionsJson { get; set; } = "[\"productSearch.view\"]"; public string ProductListColumnsJson { get; set; } = "[]"; public int SearchPageSize { get; set; } = 20; public int ArchivePageSize { get; set; } = 20; public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; }
 public sealed class BatchTaskEntity { public long Id { get; set; } public long UserId { get; set; } public UserEntity User { get; set; } = null!; public string FileName { get; set; } = ""; public int TotalRows { get; set; } public int UniqueMatches { get; set; } public int MultipleMatches { get; set; } public int Unmatched { get; set; } public int Errors { get; set; } public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow; public List<BatchResultEntity> Results { get; set; } = []; }
 public sealed class BatchResultEntity { public long Id { get; set; } public long TaskId { get; set; } public BatchTaskEntity Task { get; set; } = null!; public int RowNumber { get; set; } public string OriginalOe { get; set; } = ""; public string? StandardizedOe { get; set; } public string Status { get; set; } = "Unmatched"; public int MatchCount { get; set; } public string CandidatesJson { get; set; } = "[]"; public string? Error { get; set; } }
 
 public sealed class ResourceDb(DbContextOptions<ResourceDb> options) : DbContext(options)
 {
- public DbSet<ProductEntity> Products => Set<ProductEntity>(); public DbSet<OeEntity> Oes => Set<OeEntity>(); public DbSet<ProductOeEntity> ProductOes => Set<ProductOeEntity>(); public DbSet<ProductImageEntity> Images => Set<ProductImageEntity>(); public DbSet<BrandEntity> Brands => Set<BrandEntity>(); public DbSet<CategoryEntity> Categories => Set<CategoryEntity>(); public DbSet<ProductFieldEntity> ProductFields => Set<ProductFieldEntity>(); public DbSet<ProductFieldOptionEntity> ProductFieldOptions => Set<ProductFieldOptionEntity>(); public DbSet<ProductFieldValueEntity> ProductFieldValues => Set<ProductFieldValueEntity>(); public DbSet<UserEntity> Users => Set<UserEntity>(); public DbSet<BatchTaskEntity> BatchTasks => Set<BatchTaskEntity>(); public DbSet<BatchResultEntity> BatchResults => Set<BatchResultEntity>();
+ public DbSet<ProductEntity> Products => Set<ProductEntity>(); public DbSet<OeEntity> Oes => Set<OeEntity>(); public DbSet<ProductOeEntity> ProductOes => Set<ProductOeEntity>(); public DbSet<ProductImageEntity> Images => Set<ProductImageEntity>(); public DbSet<BrandEntity> Brands => Set<BrandEntity>(); public DbSet<CategoryEntity> Categories => Set<CategoryEntity>(); public DbSet<ProductFieldEntity> ProductFields => Set<ProductFieldEntity>(); public DbSet<ProductFieldOptionEntity> ProductFieldOptions => Set<ProductFieldOptionEntity>(); public DbSet<ProductFieldValueEntity> ProductFieldValues => Set<ProductFieldValueEntity>(); public DbSet<RoleEntity> Roles => Set<RoleEntity>(); public DbSet<UserEntity> Users => Set<UserEntity>(); public DbSet<BatchTaskEntity> BatchTasks => Set<BatchTaskEntity>(); public DbSet<BatchResultEntity> BatchResults => Set<BatchResultEntity>();
  protected override void OnModelCreating(ModelBuilder b)
  {
   b.Entity<ProductEntity>().ToTable("Products").HasIndex(x=>x.Sku).IsUnique(); b.Entity<ProductEntity>().HasIndex(x=>x.Name); b.Entity<ProductEntity>().Property(x=>x.Sku).HasMaxLength(64); b.Entity<ProductEntity>().Property(x=>x.Name).HasMaxLength(200); b.Entity<ProductEntity>().Property(x=>x.Description).HasColumnType("nvarchar(max)");
@@ -33,7 +34,8 @@ public sealed class ResourceDb(DbContextOptions<ResourceDb> options) : DbContext
   b.Entity<ProductFieldOptionEntity>().ToTable("ProductFieldOptions").HasIndex(x=>new{x.FieldId,x.Name}).IsUnique(); b.Entity<ProductFieldOptionEntity>().Property(x=>x.Name).HasMaxLength(200);
   b.Entity<ProductFieldValueEntity>().ToTable("ProductFieldValues").HasIndex(x=>new{x.ProductId,x.FieldId}).IsUnique(); b.Entity<ProductFieldValueEntity>().Property(x=>x.Value).HasMaxLength(2000);
   b.Entity<ProductEntity>().Property(x=>x.CreatedByUsername).HasMaxLength(100); b.Entity<ProductEntity>().Property(x=>x.UpdatedByUsername).HasMaxLength(100);
-  b.Entity<UserEntity>().ToTable("Users").HasIndex(x=>x.Username).IsUnique(); b.Entity<UserEntity>().Property(x=>x.PermissionsJson).HasMaxLength(500); b.Entity<UserEntity>().Property(x=>x.ProductListColumnsJson).HasMaxLength(4000); b.Entity<BatchTaskEntity>().ToTable("BatchQueryTasks").HasIndex(x=>x.CreatedAtUtc); b.Entity<BatchResultEntity>().ToTable("BatchQueryResults").HasIndex(x=>new{x.TaskId,x.RowNumber}).IsUnique();
+  b.Entity<RoleEntity>().ToTable("Roles").HasIndex(x=>x.Name).IsUnique(); b.Entity<RoleEntity>().Property(x=>x.PermissionsJson).HasMaxLength(2000); b.Entity<RoleEntity>().Property(x=>x.Name).HasMaxLength(100);
+  b.Entity<UserEntity>().ToTable("Users").HasIndex(x=>x.Username).IsUnique(); b.Entity<UserEntity>().Property(x=>x.Username).HasMaxLength(100); b.Entity<UserEntity>().Property(x=>x.DisplayName).HasMaxLength(200); b.Entity<UserEntity>().Property(x=>x.Role).HasMaxLength(100); b.Entity<UserEntity>().Property(x=>x.PermissionsJson).HasMaxLength(2000); b.Entity<UserEntity>().Property(x=>x.ProductListColumnsJson).HasMaxLength(4000); b.Entity<UserEntity>().HasOne(x=>x.AssignedRole).WithMany(x=>x.Users).HasForeignKey(x=>x.RoleId).OnDelete(DeleteBehavior.Restrict); b.Entity<BatchTaskEntity>().ToTable("BatchQueryTasks").HasIndex(x=>x.CreatedAtUtc); b.Entity<BatchResultEntity>().ToTable("BatchQueryResults").HasIndex(x=>new{x.TaskId,x.RowNumber}).IsUnique();
  }
 }
 
@@ -70,7 +72,8 @@ public static class DatabaseInitializer
   var admin=await db.Users.FirstOrDefaultAsync(x=>x.Username=="admin");
   if(admin is null)throw new InvalidOperationException("尚无 admin 账号，请先初始化数据库");
   admin.PasswordHash=PasswordHasher.Hash(newPassword);
-  admin.Role="Admin";
+  admin.Role="管理员";
+  admin.IsAdministrator=true;
   await db.SaveChangesAsync();
  }
 
@@ -98,9 +101,18 @@ IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name=N'IX_BatchQueryResults_TaskId
   // 每个补列语句单独执行，SQL Server 随后编译的语句即可识别新列。
   await db.Database.ExecuteSqlRawAsync("IF COL_LENGTH(N'dbo.Users',N'PermissionsJson') IS NULL ALTER TABLE dbo.Users ADD PermissionsJson NVARCHAR(500) NOT NULL CONSTRAINT DF_Users_PermissionsJson DEFAULT N'[]';");
   await db.Database.ExecuteSqlRawAsync("IF COL_LENGTH(N'dbo.Users',N'ProductListColumnsJson') IS NULL ALTER TABLE dbo.Users ADD ProductListColumnsJson NVARCHAR(4000) NOT NULL CONSTRAINT DF_Users_ProductListColumnsJson DEFAULT N'[]';");
+  await db.Database.ExecuteSqlRawAsync("IF COL_LENGTH(N'dbo.Users',N'SearchPageSize') IS NULL ALTER TABLE dbo.Users ADD SearchPageSize INT NOT NULL CONSTRAINT DF_Users_SearchPageSize DEFAULT 20;");
+  await db.Database.ExecuteSqlRawAsync("IF COL_LENGTH(N'dbo.Users',N'ArchivePageSize') IS NULL ALTER TABLE dbo.Users ADD ArchivePageSize INT NOT NULL CONSTRAINT DF_Users_ArchivePageSize DEFAULT 20;");
+  await db.Database.ExecuteSqlRawAsync("IF COL_LENGTH(N'dbo.Users',N'DisplayName') IS NULL ALTER TABLE dbo.Users ADD DisplayName NVARCHAR(200) NOT NULL CONSTRAINT DF_Users_DisplayName DEFAULT N'';");
+  await db.Database.ExecuteSqlRawAsync("IF COL_LENGTH(N'dbo.Users',N'RoleId') IS NULL ALTER TABLE dbo.Users ADD RoleId BIGINT NULL;");
+  await db.Database.ExecuteSqlRawAsync("IF COL_LENGTH(N'dbo.Users',N'IsAdministrator') IS NULL ALTER TABLE dbo.Users ADD IsAdministrator BIT NOT NULL CONSTRAINT DF_Users_IsAdministrator DEFAULT 0;");
+  await db.Database.ExecuteSqlRawAsync("IF EXISTS(SELECT 1 FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.Users') AND name=N'Role' AND max_length<200) ALTER TABLE dbo.Users ALTER COLUMN Role NVARCHAR(100) NOT NULL;");
+  await db.Database.ExecuteSqlRawAsync("IF COL_LENGTH(N'dbo.Users',N'PermissionsJson') IS NOT NULL AND EXISTS(SELECT 1 FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.Users') AND name=N'PermissionsJson' AND max_length<>-1 AND max_length<4000) ALTER TABLE dbo.Users ALTER COLUMN PermissionsJson NVARCHAR(2000) NOT NULL;");
   await db.Database.ExecuteSqlRawAsync("IF COL_LENGTH(N'dbo.Products',N'CreatedByUsername') IS NULL ALTER TABLE dbo.Products ADD CreatedByUsername NVARCHAR(100) NULL;");
   await db.Database.ExecuteSqlRawAsync("IF COL_LENGTH(N'dbo.Products',N'UpdatedByUsername') IS NULL ALTER TABLE dbo.Products ADD UpdatedByUsername NVARCHAR(100) NULL;");
   await db.Database.ExecuteSqlRawAsync(@"
+IF OBJECT_ID(N'dbo.Roles',N'U') IS NULL CREATE TABLE dbo.Roles(Id BIGINT IDENTITY PRIMARY KEY,Name NVARCHAR(100) NOT NULL,PermissionsJson NVARCHAR(2000) NOT NULL,IsSystemRole BIT NOT NULL DEFAULT 0,CreatedAtUtc DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());
+IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name=N'IX_Roles_Name' AND object_id=OBJECT_ID(N'dbo.Roles')) CREATE UNIQUE INDEX IX_Roles_Name ON dbo.Roles(Name);
 IF OBJECT_ID(N'dbo.ProductFields',N'U') IS NULL CREATE TABLE dbo.ProductFields(Id BIGINT IDENTITY PRIMARY KEY,Name NVARCHAR(100) NOT NULL,Type NVARCHAR(20) NOT NULL,IsActive BIT NOT NULL DEFAULT 1);
 IF OBJECT_ID(N'dbo.ProductFieldOptions',N'U') IS NULL CREATE TABLE dbo.ProductFieldOptions(Id BIGINT IDENTITY PRIMARY KEY,FieldId BIGINT NOT NULL,Name NVARCHAR(200) NOT NULL,IsActive BIT NOT NULL DEFAULT 1,CONSTRAINT FK_ProductFieldOptions_Fields FOREIGN KEY(FieldId) REFERENCES dbo.ProductFields(Id));
 IF OBJECT_ID(N'dbo.ProductFieldValues',N'U') IS NULL CREATE TABLE dbo.ProductFieldValues(Id BIGINT IDENTITY PRIMARY KEY,ProductId BIGINT NOT NULL,FieldId BIGINT NOT NULL,Value NVARCHAR(2000) NOT NULL,CONSTRAINT FK_ProductFieldValues_Products FOREIGN KEY(ProductId) REFERENCES dbo.Products(Id),CONSTRAINT FK_ProductFieldValues_Fields FOREIGN KEY(FieldId) REFERENCES dbo.ProductFields(Id));
@@ -109,6 +121,16 @@ IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name=N'IX_ProductFieldOptions_Fiel
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name=N'IX_ProductFieldValues_ProductId_FieldId' AND object_id=OBJECT_ID(N'dbo.ProductFieldValues')) CREATE UNIQUE INDEX IX_ProductFieldValues_ProductId_FieldId ON dbo.ProductFieldValues(ProductId,FieldId);
  IF NOT EXISTS(SELECT 1 FROM dbo.ProductFields WHERE Name=N'品牌') INSERT dbo.ProductFields(Name,Type,IsActive) VALUES(N'品牌',N'Brand',1);");
   await db.Database.ExecuteSqlRawAsync("UPDATE dbo.Users SET Role=N'Admin',PermissionsJson=N'[]' WHERE Username=N'admin';");
+  // 旧内置角色迁入角色表，原有个人权限保留并在有效权限计算时叠加。
+  await db.Database.ExecuteSqlRawAsync(@"
+UPDATE dbo.Users SET DisplayName=Username WHERE NULLIF(LTRIM(RTRIM(DisplayName)),N'') IS NULL;
+UPDATE p SET CreatedByUsername=u.DisplayName FROM dbo.Products p JOIN dbo.Users u ON p.CreatedByUsername=u.Username;
+UPDATE p SET UpdatedByUsername=u.DisplayName FROM dbo.Products p JOIN dbo.Users u ON p.UpdatedByUsername=u.Username;
+UPDATE dbo.Users SET IsAdministrator=1 WHERE Role=N'Admin';
+IF NOT EXISTS(SELECT 1 FROM dbo.Roles WHERE Name=N'管理员') INSERT dbo.Roles(Name,PermissionsJson,IsSystemRole) VALUES(N'管理员',N'[""productSearch.view"",""productArchive.view"",""productArchive.create"",""productArchive.edit"",""productArchive.delete"",""categoryArchive.view"",""categoryArchive.create"",""categoryArchive.edit"",""categoryArchive.delete""]',1);
+IF EXISTS(SELECT 1 FROM dbo.Users WHERE Role=N'Employee') AND NOT EXISTS(SELECT 1 FROM dbo.Roles WHERE Name=N'普通员工') INSERT dbo.Roles(Name,PermissionsJson,IsSystemRole) VALUES(N'普通员工',N'[""productSearch.view""]',1);
+UPDATE u SET RoleId=r.Id FROM dbo.Users u JOIN dbo.Roles r ON r.Name=CASE u.Role WHEN N'Admin' THEN N'管理员' WHEN N'Employee' THEN N'普通员工' ELSE u.Role END WHERE u.RoleId IS NULL;
+UPDATE u SET Role=r.Name FROM dbo.Users u JOIN dbo.Roles r ON r.Id=u.RoleId WHERE u.Role<>r.Name;");
   // 清理已确认移除的固定分类数据，保留空表和可空列兼容旧客户端。
   await db.Database.ExecuteSqlRawAsync(@"
 IF COL_LENGTH(N'dbo.Products',N'CategoryId') IS NOT NULL UPDATE dbo.Products SET CategoryId=NULL;
@@ -116,10 +138,11 @@ IF OBJECT_ID(N'dbo.ProductFields',N'U') IS NOT NULL AND OBJECT_ID(N'dbo.ProductF
 IF OBJECT_ID(N'dbo.ProductFields',N'U') IS NOT NULL AND OBJECT_ID(N'dbo.ProductFieldOptions',N'U') IS NOT NULL DELETE FROM dbo.ProductFieldOptions WHERE FieldId IN (SELECT Id FROM dbo.ProductFields WHERE Name=N'分类' OR Type=N'Category');
 IF OBJECT_ID(N'dbo.ProductFields',N'U') IS NOT NULL DELETE FROM dbo.ProductFields WHERE Name=N'分类' OR Type=N'Category';
 IF OBJECT_ID(N'dbo.Categories',N'U') IS NOT NULL DELETE FROM dbo.Categories;");
-  if(!await db.Users.AnyAsync(x=>x.IsActive&&x.Role=="Admin"))
+  if(!await db.Users.AnyAsync(x=>x.IsActive&&(x.IsAdministrator||x.Username=="admin")))
   {
-   db.Users.Add(new UserEntity{Username="admin",PasswordHash=PasswordHasher.Hash("admin123456"),Role="Admin",PermissionsJson="[]"}); await db.SaveChangesAsync();
+   db.Users.Add(new UserEntity{Username="admin",DisplayName="管理员",PasswordHash=PasswordHasher.Hash("admin123456"),Role="",IsAdministrator=true,PermissionsJson="[]"}); await db.SaveChangesAsync();
   }
+  var rootAdmin=await db.Users.FirstOrDefaultAsync(x=>x.Username=="admin");var adminRole=await db.Roles.FirstOrDefaultAsync(x=>x.Name=="管理员");if(rootAdmin is not null&&adminRole is not null&&rootAdmin.RoleId is null){rootAdmin.RoleId=adminRole.Id;rootAdmin.Role=adminRole.Name;await db.SaveChangesAsync();}
  }
 }
 

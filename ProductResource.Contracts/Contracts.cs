@@ -1,7 +1,7 @@
 namespace ProductResource.Contracts;
 
 public sealed record LoginRequest(string Username, string Password);
-public sealed record LoginResponse(string Token, string Role, string Username, IReadOnlyList<string>? Permissions = null);
+public sealed record LoginResponse(string Token, string Role, string Username, IReadOnlyList<string>? Permissions = null, bool IsAdministrator = false);
 public sealed record ProductImageDto(long Id, string SourceType, string Location, string? OriginalName, bool IsPrimary, int SortOrder);
 public sealed record ProductDto(long Id, string Sku, string Name, string? Brand, string? Category, string? Description, bool IsActive, IReadOnlyList<string> OeNumbers, IReadOnlyList<ProductImageDto> Images, IReadOnlyDictionary<string,string>? CustomFields = null, DateTime CreatedAtUtc = default, DateTime UpdatedAtUtc = default, string? CreatedByUsername = null, string? UpdatedByUsername = null);
 public sealed record ProductPageDto(int Total, int Page, int PageSize, IReadOnlyList<ProductDto> Items);
@@ -13,12 +13,20 @@ public sealed record BatchTaskDetailDto(BatchTaskDto Task, IReadOnlyList<BatchRe
 public sealed record ImportSummaryDto(int SuccessCount, int FailureCount, IReadOnlyList<ImportErrorDto> Errors);
 public sealed record ImportErrorDto(int RowNumber, string Sku, string Reason);
 public sealed record DictionaryItemDto(long Id, string Name, bool IsActive);
-public sealed record UserDto(long Id, string Username, string Role, bool IsActive, IReadOnlyList<string>? Permissions = null)
+public sealed record UserDto(long Id, string Username, string DisplayName, string Role, long? RoleId, bool IsAdministrator, bool IsActive, IReadOnlyList<string>? Permissions = null, IReadOnlyList<string>? PersonalPermissions = null)
 {
-    public string RoleDisplay => Role == "Admin" ? "管理员" : "普通员工";
+    public string RoleDisplay => Role;
     public string StatusDisplay => IsActive ? "启用" : "停用";
 }
-public sealed record CreateUserRequest(string Username, string Password, string Role);
+public sealed record CreateUserRequest(string Username, string DisplayName, string Password, long RoleId);
+public sealed record UpdateUserRequest(string Username, string DisplayName, string? NewPassword, long RoleId);
+public sealed record RoleDto(long Id, string Name, bool IsSystemRole, IReadOnlyList<string> Permissions)
+{
+    public string TypeDisplay => IsSystemRole ? "迁移角色" : "自定义角色";
+}
+public sealed record CreateRoleRequest(string Name);
+public sealed record UpdateRoleRequest(string Name);
+public sealed record RolePermissionsRequest(IReadOnlyList<string> Permissions);
 public sealed record ProductFieldDto(long Id, string Name, string Type, bool IsActive, IReadOnlyList<DictionaryItemDto> Options);
 public sealed record CreateProductFieldRequest(string Name, string Type);
 public sealed record UpdateProductFieldRequest(string Name, bool IsActive);
@@ -29,3 +37,6 @@ public sealed record ChangePasswordRequest(string CurrentPassword, string NewPas
 public sealed record ProductListColumnDto(string Key, string Name, bool IsCustom);
 public sealed record ProductListSettingsDto(IReadOnlyList<ProductListColumnDto> AvailableColumns, IReadOnlyList<string> SelectedColumns);
 public sealed record UpdateProductListSettingsRequest(IReadOnlyList<string> SelectedColumns);
+public sealed record UpdateProductListOrderRequest(IReadOnlyList<string> OrderedColumns);
+public sealed record ProductPageSettingsDto(int SearchPageSize, int ArchivePageSize);
+public sealed record UpdateProductPageSettingsRequest(int SearchPageSize, int ArchivePageSize);

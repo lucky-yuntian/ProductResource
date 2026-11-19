@@ -2,6 +2,7 @@
 **/bin/
 **/obj/
 **/TestResults/
+artifacts/
 
 # Visual Studio 用户与缓存文件
 .vs/

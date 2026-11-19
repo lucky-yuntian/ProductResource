@@ -31,3 +31,9 @@ dotnet test .\ProductResourceManagement.slnx -c Debug
 ```
 
 测试覆盖 OE 号规范化和密码哈希校验。完整数据库验收需另行准备 SQL Server 与可写的 NAS 共享。
+
+## 独立更新包
+
+客户端与服务端分别向 `https://update.yuntan.top` 查询更新，ApplicationId 和独立版本号集中定义在 `ProductResource.Contracts/UpdateProtocol.cs`，分别为 `ClientId`/`ClientVersion` 和 `ServerId`/`ServerVersion`。更新中心发布的包类型需为 `windows-setup-exe`，包文件应由更新中心签名。
+
+完成 Release 构建后，分别编译 `ProductResourceClient.Update.iss` 和 `ProductResourceServer.Update.iss`，生成到 `artifacts/updates`。每次发布需将对应端在 `UpdateProtocol.cs` 中的版本及安装脚本中的 `ProductVersion` 保持一致；两个端可独立发布。服务端更新需要先退出服务端程序以停止 API，再运行安装包并重新启动服务端。

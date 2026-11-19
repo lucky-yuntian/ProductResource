@@ -4,18 +4,68 @@ using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using ProductResource.Contracts;
+using MessageBox = ProductResource.Client.ThemedMessageBox;
 
 namespace ProductResource.Client;
 
 public partial class ProductEditorWindow : Window
 {
+ public List<long> DeletedImageIds { get; }=[];
  public List<string> ImagePaths { get; }=[];
  private readonly ObservableCollection<ImagePreview> _imagePreviews=[];
- private readonly List<(string Name,System.Windows.Controls.Control Control)> _customFields=[];
+ private readonly List<(ProductFieldDto Field,System.Windows.Controls.Control Control)> _fields=[];
  public string ImageUrlValue=>ImageUrl.Text.Trim();
- public ProductEditorWindow(ProductDto? product,IEnumerable<DictionaryItemDto> brands,IEnumerable<ProductFieldDto>? fields=null){InitializeComponent();ImagePreviewList.ItemsSource=_imagePreviews;Brand.ItemsSource=brands.Where(x=>x.IsActive).Select(x=>x.Name).ToArray();foreach(var field in fields??[]){if(field.Type is "Brand" or "Category"||!field.IsActive)continue;var label=new System.Windows.Controls.TextBlock{Text=field.Name};System.Windows.Controls.Control control;if(field.Type=="Select"){var combo=new System.Windows.Controls.ComboBox{Padding=new Thickness(8),Margin=new Thickness(0,5,0,12),ItemsSource=field.Options.Where(x=>x.IsActive).Select(x=>x.Name).ToArray(),IsEditable=false};control=combo;}else control=new System.Windows.Controls.TextBox{Padding=new Thickness(8),Margin=new Thickness(0,5,0,12)};if(product?.CustomFields?.TryGetValue(field.Name,out var value)==true){if(control is System.Windows.Controls.ComboBox cb)cb.Text=value;else ((System.Windows.Controls.TextBox)control).Text=value;}_customFields.Add((field.Name,control));CustomFieldsPanel.Children.Add(label);CustomFieldsPanel.Children.Add(control);}if(product is not null){Sku.Text=product.Sku;ProductName.Text=product.Name;Brand.Text=product.Brand??"";Description.Text=product.Description;Oes.Text=string.Join(Environment.NewLine,product.OeNumbers);IsEnabledBox.IsChecked=product.IsActive;}}
- public ProductSaveRequest GetRequest()=>new(Sku.Text.Trim(),ProductName.Text.Trim(),Brand.Text.Trim(),null,Description.Text,Oes.Text.Split([';','；','\r','\n'],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries),IsEnabledBox.IsChecked==true,_customFields.ToDictionary(x=>x.Name,x=>x.Control is System.Windows.Controls.ComboBox combo?combo.Text:((System.Windows.Controls.TextBox)x.Control).Text));
- private void AddImages_Click(object sender,RoutedEventArgs e){var d=new OpenFileDialog{Filter="产品图片|*.jpg;*.jpeg;*.png;*.webp",Multiselect=true};if(d.ShowDialog()!=true)return;foreach(var path in d.FileNames.Distinct(StringComparer.OrdinalIgnoreCase)){if(ImagePaths.Contains(path,StringComparer.OrdinalIgnoreCase))continue;try{var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=240;bitmap.UriSource=new Uri(Path.GetFullPath(path));bitmap.EndInit();bitmap.Freeze();ImagePaths.Add(path);_imagePreviews.Add(new ImagePreview(Path.GetFileName(path),bitmap));}catch(Exception ex){MessageBox.Show(this,$"无法预览图片“{Path.GetFileName(path)}”：{ex.Message}","图片读取失败",MessageBoxButton.OK,MessageBoxImage.Warning);}}ImagesLabel.Text=ImagePaths.Count==0?"尚未选择图片":$"已选择 {ImagePaths.Count} 张图片";}
- private sealed record ImagePreview(string FileName,BitmapImage Thumbnail);
- private void Save_Click(object sender,RoutedEventArgs e){if(string.IsNullOrWhiteSpace(Sku.Text)||string.IsNullOrWhiteSpace(ProductName.Text)){MessageBox.Show(this,"SKU 和产品名称不能为空。","资料不完整",MessageBoxButton.OK,MessageBoxImage.Information);return;}DialogResult=true;}
+
+ public ProductEditorWindow(ProductDto? product,IEnumerable<DictionaryItemDto> brands,IEnumerable<ProductFieldDto>? fields=null)
+ {
+  InitializeComponent();ImagePreviewList.ItemsSource=_imagePreviews;
+  foreach(var field in fields??[])
+  {
+   if(!field.IsActive)continue;
+   var label=new System.Windows.Controls.TextBlock{Text=field.Name,FontWeight=FontWeights.Medium,Margin=new Thickness(0,0,0,5)};
+   System.Windows.Controls.Control control;
+   if(field.Type=="Select")control=new System.Windows.Controls.ComboBox{Padding=new Thickness(8),ItemsSource=field.Options.Where(x=>x.IsActive).Select(x=>x.Name).ToArray(),IsEditable=false};
+   else control=new System.Windows.Controls.TextBox{Padding=new Thickness(8)};
+   var existing=product?.FieldValuesById?.GetValueOrDefault(field.Id.ToString());
+   if(existing is null&&product is not null)existing=field.SystemKey switch{"sku"=>product.Sku,"name"=>product.Name,"brand"=>product.Brand,"description"=>product.Description,_=>null};
+   if(control is System.Windows.Controls.ComboBox combo)combo.SelectedItem=existing;
+   else ((System.Windows.Controls.TextBox)control).Text=existing??"";
+   var card=new System.Windows.Controls.Border{Margin=new Thickness(0,0,12,12),Padding=new Thickness(10),BorderBrush=(System.Windows.Media.Brush)FindResource("App.Brush.OutlineVariant"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Background=(System.Windows.Media.Brush)FindResource("App.Brush.Surface")};
+   var content=new System.Windows.Controls.StackPanel();content.Children.Add(label);content.Children.Add(control);card.Child=content;CustomFieldsPanel.Children.Add(card);_fields.Add((field,control));
+  }
+  if(product is not null){Oes.Text=string.Join(Environment.NewLine,product.OeNumbers);CustomerNumbers.Text=string.Join(Environment.NewLine,product.CustomerNumbers??[]);IsEnabledBox.IsChecked=product.IsActive;}
+ }
+
+ public ProductSaveRequest GetRequest()
+ {
+  var values=_fields.ToDictionary(x=>x.Field.Id.ToString(),x=>x.Control is System.Windows.Controls.ComboBox combo?combo.SelectedItem?.ToString()??"":((System.Windows.Controls.TextBox)x.Control).Text);
+  string Value(string key)=>_fields.FirstOrDefault(x=>x.Field.SystemKey==key) is var item&&item.Field is not null?item.Control is System.Windows.Controls.ComboBox combo?combo.SelectedItem?.ToString()??"":((System.Windows.Controls.TextBox)item.Control).Text:"";
+  return new ProductSaveRequest(Value("sku"),Value("name"),Value("brand"),null,Value("description"),SplitNumbers(Oes.Text),IsEnabledBox.IsChecked==true,null,values,SplitNumbers(CustomerNumbers.Text));
+ }
+
+ private static string[] SplitNumbers(string text)=>text.Split([';','；','/','\\','\r','\n'],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+ private void AddImages_Click(object sender,RoutedEventArgs e){var d=new OpenFileDialog{Filter="产品图片|*.jpg;*.jpeg;*.png;*.webp",Multiselect=true};if(d.ShowDialog()!=true)return;foreach(var path in d.FileNames.Distinct(StringComparer.OrdinalIgnoreCase)){if(ImagePaths.Contains(path,StringComparer.OrdinalIgnoreCase))continue;try{var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=240;bitmap.UriSource=new Uri(Path.GetFullPath(path));bitmap.EndInit();bitmap.Freeze();ImagePaths.Add(path);_imagePreviews.Add(new ImagePreview(Path.GetFileName(path),bitmap,LocalPath:path));}catch(Exception ex){MessageBox.Show(this,$"无法预览图片“{Path.GetFileName(path)}”：{ex.Message}","图片读取失败",MessageBoxButton.OK,MessageBoxImage.Warning);}}UpdateImagesLabel();}
+ // 使用与主界面相同的已认证 HTTP 客户端读取 NAS/URL 图片。
+ public async Task LoadExistingImagesAsync(ProductDto? product,System.Net.Http.HttpClient http)
+ {
+  if(product is null)return;
+  foreach(var image in product.Images.OrderByDescending(x=>x.IsPrimary).ThenBy(x=>x.SortOrder))
+  {
+   BitmapImage? bitmap=null;var label=image.OriginalName??"产品图片";
+   try{var bytes=await http.GetByteArrayAsync($"api/images/{image.Id}");using var stream=new MemoryStream(bytes);bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=240;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();}
+   catch(Exception ex){label+="（预览失败）";ImagesLabel.ToolTip=ex.Message;}
+   _imagePreviews.Add(new ImagePreview(label,bitmap,image.Id));
+  }
+  UpdateImagesLabel();
+ }
+ private void RemoveImage_Click(object sender,RoutedEventArgs e)
+ {
+  if(sender is not FrameworkElement{DataContext:ImagePreview image})return;
+  if(image.Id is long id)DeletedImageIds.Add(id);else if(image.LocalPath is not null)ImagePaths.Remove(image.LocalPath);
+  _imagePreviews.Remove(image);UpdateImagesLabel();
+ }
+ private void UpdateImagesLabel()=>ImagesLabel.Text=$"保留 {_imagePreviews.Count} 张图片，待删除 {DeletedImageIds.Count} 张（保存后生效）";
+ private sealed record ImagePreview(string FileName,BitmapImage? Thumbnail,long? Id=null,string? LocalPath=null);
+
+ private void Save_Click(object sender,RoutedEventArgs e){var sku=_fields.FirstOrDefault(x=>x.Field.SystemKey=="sku");var skuValue=sku.Field is null?"":sku.Control is System.Windows.Controls.ComboBox cb?cb.SelectedItem?.ToString()??"":((System.Windows.Controls.TextBox)sku.Control).Text;if(string.IsNullOrWhiteSpace(skuValue)){MessageBox.Show(this,"SKU 不能为空。","资料不完整",MessageBoxButton.OK,MessageBoxImage.Information);return;}DialogResult=true;}
 }

@@ -1,11 +1,13 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\ProductResource.Contracts\ProductResource.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup><Compile Include="..\Shared\UpdateIntegration.cs" Link="Updates\UpdateIntegration.cs" /></ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.0" />
+    <PackageReference Include="MaterialDesignThemes" Version="5.4.0" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -14,6 +16,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\ProductResource.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\ProductResource.ico" />
+  </ItemGroup>
 
 </Project>

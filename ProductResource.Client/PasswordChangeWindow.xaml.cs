@@ -1,4 +1,5 @@
 using System.Windows;
+using MessageBox = ProductResource.Client.ThemedMessageBox;
 
 namespace ProductResource.Client;
 

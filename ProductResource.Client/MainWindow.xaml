@@ -305,20 +305,20 @@
                                                     <Grid Margin="0,0,0,8">
                                                         <Grid.ColumnDefinitions><ColumnDefinition Width="250" /><ColumnDefinition Width="250" /></Grid.ColumnDefinitions>
                                                         <Border Style="{StaticResource DetailFieldCard}" Margin="0,0,8,0" Padding="10">
-                                                            <StackPanel><TextBlock x:Name="DetailSkuLabel" Text="SKU" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><TextBlock x:Name="DetailSku" Text="—" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
+                                                            <StackPanel><TextBlock x:Name="DetailSkuLabel" Text="SKU" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailSku" Text="—" MinHeight="18" MaxHeight="52" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
                                                         </Border>
                                                         <Border Grid.Column="1" Style="{StaticResource DetailFieldCard}" Margin="0,0,8,0" Padding="10">
-                                                            <StackPanel><TextBlock x:Name="DetailBrandLabel" Text="品牌" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><TextBlock x:Name="DetailBrand" Text="—" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
+                                                            <StackPanel><TextBlock x:Name="DetailBrandLabel" Text="品牌" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailBrand" Text="—" MinHeight="18" MaxHeight="52" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
                                                         </Border>
                                                     </Grid>
                                                     <Border x:Name="OeDetailCard" Style="{StaticResource DetailFieldCard}" Background="#FFFFF2CC" Margin="0,0,0,8" Padding="10">
-                                                        <StackPanel><TextBlock Text="OE 号" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><TextBlock x:Name="DetailOe" TextWrapping="Wrap" VerticalAlignment="Top" /></StackPanel>
+                                                        <StackPanel><TextBlock Text="OE 号" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailOe" MinHeight="18" MaxHeight="132" VerticalAlignment="Top" /></StackPanel>
                                                     </Border>
                                                     <Border Style="{StaticResource DetailFieldCard}" Margin="0,0,0,8" Padding="10">
-                                                        <StackPanel><TextBlock Text="客户号" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><TextBlock x:Name="DetailCustomer" TextWrapping="Wrap" VerticalAlignment="Top" /></StackPanel>
+                                                        <StackPanel><TextBlock Text="客户号" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailCustomer" MinHeight="18" MaxHeight="132" VerticalAlignment="Top" /></StackPanel>
                                                     </Border>
                                                     <Border Style="{StaticResource DetailFieldCard}" Margin="0,0,0,8" Padding="10">
-                                                        <StackPanel><TextBlock x:Name="DetailDescriptionLabel" Text="产品描述" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><TextBlock x:Name="DetailDescription" TextWrapping="Wrap" VerticalAlignment="Top" /></StackPanel>
+                                                        <StackPanel><TextBlock x:Name="DetailDescriptionLabel" Text="产品描述" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailDescription" MinHeight="18" MaxHeight="132" VerticalAlignment="Top" /></StackPanel>
                                                     </Border>
                                                     <Grid x:Name="DetailFields" SizeChanged="DetailFields_SizeChanged" />
                                                 </StackPanel>
@@ -335,12 +335,67 @@
 
                             <Grid x:Name="BatchPanel" Visibility="Collapsed">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                                <WrapPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <WrapPanel Grid.Column="0">
                                     <Button Content="选择 Excel/CSV 并查询" Style="{StaticResource PrimaryButton}" Click="Batch_Click" />
                                     <Button Content="查看任务历史" Style="{StaticResource TonalButton}" Click="History_Click" />
-                                    <Button Content="导出原格式" Tag="original" Style="{StaticResource TonalButton}" Click="Export_Click" />
-                                    <Button Content="导出完整格式" Tag="detail" Style="{StaticResource TonalButton}" Margin="8,0,0,0" Click="Export_Click" />
-                                </WrapPanel>
+                                    <Button x:Name="BatchExportFieldsButton" Content="设置导出字段" Style="{StaticResource TonalButton}" Click="BatchExportFields_Click" Visibility="Collapsed" />
+                                    <Button x:Name="BatchExportOriginalButton" Content="导出原格式" Tag="original" Style="{StaticResource TonalButton}" Click="Export_Click" Visibility="Collapsed" />
+                                    <Button x:Name="BatchExportDetailButton" Content="导出完整格式" Tag="detail" Style="{StaticResource TonalButton}" Margin="8,0,0,0" Click="Export_Click" Visibility="Collapsed" />
+                                    </WrapPanel>
+                                    <Border x:Name="FuzzyCapsule" Grid.Column="1" Width="180" MinHeight="38" Margin="8,0,8,0" Padding="1" CornerRadius="18" Background="#667085" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="1" /><ColumnDefinition Width="32" /></Grid.ColumnDefinitions>
+                                            <ToggleButton x:Name="FuzzyMatchToggle" MinWidth="132" MinHeight="34" Padding="8,4" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Foreground="White" ToolTip="模糊查找" ToolTipService.Placement="Top" ToolTipService.InitialShowDelay="400" Checked="FuzzyMatchToggle_Changed" Unchecked="FuzzyMatchToggle_Changed">
+                                                <ToggleButton.Template>
+                                                    <ControlTemplate TargetType="ToggleButton">
+                                                        <Border x:Name="ToggleSurface" Background="Transparent" CornerRadius="16" Padding="{TemplateBinding Padding}">
+                                                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" ContentStringFormat="{TemplateBinding ContentStringFormat}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ToggleSurface" Property="Background" Value="#22FFFFFF" /></Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </ToggleButton.Template>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Grid Width="36" Height="22" Margin="0,0,7,0">
+                                                        <Border CornerRadius="11" Background="#55FFFFFF" />
+                                                        <Border x:Name="FuzzyThumb" Width="20" Height="20" CornerRadius="10" Background="White" HorizontalAlignment="Left" Margin="1">
+                                                            <TextBlock Text="✓" Foreground="#173B70" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                    </Grid>
+                                                    <TextBlock Text="模糊查找" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </ToggleButton>
+                                            <Border Grid.Column="1" Width="1" Margin="0,6" Background="#55FFFFFF" />
+                                            <Button x:Name="FuzzyThresholdButton" Grid.Column="2" Content="▾" Background="Transparent" BorderThickness="0" Foreground="White" FontSize="14" ToolTip="设置模糊匹配阈值" ToolTipService.Placement="Top" ToolTipService.InitialShowDelay="400" Click="FuzzyThresholdButton_Click">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="ArrowSurface" Background="Transparent" CornerRadius="14">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ArrowSurface" Property="Background" Value="#22FFFFFF" /></Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                            <Popup x:Name="FuzzyThresholdPopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                                                <Border Background="White" BorderBrush="#D0D5DD" BorderThickness="1" CornerRadius="6" Padding="14" Width="280">
+                                                    <StackPanel>
+                                                        <DockPanel Margin="0,0,0,8">
+                                                            <TextBlock Text="模糊匹配阈值" FontWeight="SemiBold" />
+                                                            <TextBlock x:Name="FuzzyThresholdValue" DockPanel.Dock="Right" Text="80%" FontWeight="SemiBold" Foreground="#173B70" />
+                                                        </DockPanel>
+                                                        <Slider x:Name="FuzzyThresholdSlider" Minimum="0" Maximum="100" Value="80" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="FuzzyThresholdSlider_ValueChanged" />
+                                                        <TextBlock Text="0% 时仅进行精确匹配" FontSize="11" Foreground="#667085" Margin="0,5,0,0" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </Popup>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
                                 <TextBlock x:Name="BatchSummary" Grid.Row="1" Margin="4,10" Foreground="{DynamicResource App.Brush.TextSecondary}" TextWrapping="Wrap" />
                                 <DataGrid x:Name="BatchGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
                                     <DataGrid.Columns>

@@ -1,0 +1,47 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using ProductResource.Contracts;
+
+namespace ProductResource.Client;
+
+// 只读富文本保留字段高亮，同时支持鼠标选择和 Ctrl+C。
+public sealed class SelectableDetailText : RichTextBox
+{
+    public string Text
+    {
+        get => new TextRange(Document.ContentStart, Document.ContentEnd).Text.TrimEnd('\r', '\n');
+        set => Paint(this, value, "");
+    }
+
+    public SelectableDetailText()
+    {
+        IsReadOnly = true;
+        SetResourceReference(ForegroundProperty, "App.Brush.Text");
+        BorderThickness = new Thickness(0);
+        Padding = new Thickness(0);
+        Background = Brushes.Transparent;
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+        Document.PagePadding = new Thickness(0);
+        Document.Blocks.Clear();
+    }
+
+    public static void Paint(SelectableDetailText box, string? value, string query, bool compact = false)
+    {
+        box.Document.Blocks.Clear();
+        var paragraph = new Paragraph { Margin = new Thickness(0) };
+        var text = value ?? "";
+        var offset = 0;
+        foreach (var (start, length) in SearchHighlights.Find(text, query, compact))
+        {
+            if (start > offset) paragraph.Inlines.Add(new Run(text[offset..start]));
+            paragraph.Inlines.Add(new Run(text.Substring(start, length)) { Background = Brushes.Gold, Foreground = Brushes.Black, FontWeight = FontWeights.SemiBold });
+            offset = start + length;
+        }
+        if (offset < text.Length) paragraph.Inlines.Add(new Run(text[offset..]));
+        if (paragraph.Inlines.Count == 0) paragraph.Inlines.Add(new Run(""));
+        box.Document.Blocks.Add(paragraph);
+    }
+}

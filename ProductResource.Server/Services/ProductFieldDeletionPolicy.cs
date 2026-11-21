@@ -5,9 +5,11 @@ namespace ProductResource.Server.Services;
 
 public static class ProductFieldDeletionPolicy
 {
-    // 只有内置 admin 可以删除字段，SKU 是所有产品必需的标识字段。
-    public static bool CanDelete(string username, string? systemKey) =>
-        username.Equals("admin", StringComparison.OrdinalIgnoreCase) && !string.Equals(systemKey, "sku", StringComparison.OrdinalIgnoreCase);
+    // SKU 是所有产品必需的标识字段，其他字段由接口按模块权限授权删除。
+    public static bool CanDelete(string username, string? systemKey, bool isUsed, bool hasModuleDeletePermission, bool hasDeleteUsedPermission) =>
+        !string.Equals(systemKey, "sku", StringComparison.OrdinalIgnoreCase) &&
+        (username.Equals("admin", StringComparison.OrdinalIgnoreCase) ||
+         hasModuleDeletePermission && (!isUsed || hasDeleteUsedPermission));
 
     // 历史候选快照会用于后续导出，删除系统字段时同步清空快照内对应值。
     public static string RedactCandidateSnapshots(string json, string? systemKey, long fieldId = 0)

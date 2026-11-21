@@ -14,14 +14,22 @@ public partial class ProductEditorWindow : Window
  public List<string> ImagePaths { get; }=[];
  private readonly ObservableCollection<ImagePreview> _imagePreviews=[];
  private readonly List<(ProductFieldDto Field,System.Windows.Controls.Control Control)> _fields=[];
+ private readonly List<(long FieldId,System.Windows.Controls.CheckBox CheckBox)> _milestoneFields=[];
+ private readonly bool _developmentMode;
  public string ImageUrlValue=>ImageUrl.Text.Trim();
 
- public ProductEditorWindow(ProductDto? product,IEnumerable<DictionaryItemDto> brands,IEnumerable<ProductFieldDto>? fields=null)
+ public ProductEditorWindow(ProductDto? product,IEnumerable<DictionaryItemDto> brands,IEnumerable<ProductFieldDto>? fields=null,bool developmentMode=false,string developmentSkuLabel="SKU")
  {
-  InitializeComponent();ImagePreviewList.ItemsSource=_imagePreviews;
+  InitializeComponent();_developmentMode=developmentMode;ImagePreviewList.ItemsSource=_imagePreviews;if(_developmentMode){Title="开发档案";EditorHeading.Text="开发档案";DevelopmentSkuPanel.Visibility=Visibility.Visible;DevelopmentSkuLabel.Text=string.IsNullOrWhiteSpace(developmentSkuLabel)?"SKU":developmentSkuLabel;DevelopmentMilestonePanel.Visibility=Visibility.Visible;DevelopmentSku.Text=product?.Sku??"";OeInputPanel.Visibility=Visibility.Collapsed;CustomerInputPanel.Visibility=Visibility.Collapsed;}
   foreach(var field in fields??[])
   {
    if(!field.IsActive)continue;
+   if(_developmentMode&&field.Type=="Milestone")
+   {
+    var check=new System.Windows.Controls.CheckBox{Content=field.Name,Tag=field.Id,IsChecked=product?.SelectedMilestoneFieldIds?.Contains(field.Id)==true,Margin=new Thickness(0,3,14,3)};
+    MilestoneFieldsPanel.Children.Add(check);_milestoneFields.Add((field.Id,check));continue;
+   }
+   if(field.Type=="Milestone")continue;
    var label=new System.Windows.Controls.TextBlock{Text=field.Name,FontWeight=FontWeights.Medium,Margin=new Thickness(0,0,0,5)};
    System.Windows.Controls.Control control;
    if(field.Type=="Select")control=new System.Windows.Controls.ComboBox{Padding=new Thickness(8),ItemsSource=field.Options.Where(x=>x.IsActive).Select(x=>x.Name).ToArray(),IsEditable=false};
@@ -43,6 +51,13 @@ public partial class ProductEditorWindow : Window
   return new ProductSaveRequest(Value("sku"),Value("name"),Value("brand"),null,Value("description"),SplitNumbers(Oes.Text),IsEnabledBox.IsChecked==true,null,values,SplitNumbers(CustomerNumbers.Text));
  }
 
+ public DevelopmentRecordSaveRequest GetDevelopmentRequest()
+ {
+  var values=_fields.ToDictionary(x=>x.Field.Id.ToString(),x=>x.Control is System.Windows.Controls.ComboBox combo?combo.SelectedItem?.ToString()??"":((System.Windows.Controls.TextBox)x.Control).Text);
+  var skuValue=DevelopmentSku.Text.Trim();
+  return new DevelopmentRecordSaveRequest(skuValue,IsEnabledBox.IsChecked==true,values,_milestoneFields.Where(item=>item.CheckBox.IsChecked==true).Select(item=>item.FieldId).ToArray());
+ }
+
  private static string[] SplitNumbers(string text)=>text.Split([';','；','/','\\','\r','\n'],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
  private void AddImages_Click(object sender,RoutedEventArgs e){var d=new OpenFileDialog{Filter="产品图片|*.jpg;*.jpeg;*.png;*.webp",Multiselect=true};if(d.ShowDialog()!=true)return;foreach(var path in d.FileNames.Distinct(StringComparer.OrdinalIgnoreCase)){if(ImagePaths.Contains(path,StringComparer.OrdinalIgnoreCase))continue;try{var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=240;bitmap.UriSource=new Uri(Path.GetFullPath(path));bitmap.EndInit();bitmap.Freeze();ImagePaths.Add(path);_imagePreviews.Add(new ImagePreview(Path.GetFileName(path),bitmap,LocalPath:path));}catch(Exception ex){MessageBox.Show(this,$"无法预览图片“{Path.GetFileName(path)}”：{ex.Message}","图片读取失败",MessageBoxButton.OK,MessageBoxImage.Warning);}}UpdateImagesLabel();}
  // 使用与主界面相同的已认证 HTTP 客户端读取 NAS/URL 图片。
@@ -52,7 +67,7 @@ public partial class ProductEditorWindow : Window
   foreach(var image in product.Images.OrderByDescending(x=>x.IsPrimary).ThenBy(x=>x.SortOrder))
   {
    BitmapImage? bitmap=null;var label=image.OriginalName??"产品图片";
-   try{var bytes=await http.GetByteArrayAsync($"api/images/{image.Id}");using var stream=new MemoryStream(bytes);bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=240;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();}
+   try{var route=image.SourceType=="Development"?"api/development/images":"api/images";var bytes=await http.GetByteArrayAsync($"{route}/{image.Id}");using var stream=new MemoryStream(bytes);bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=240;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();}
    catch(Exception ex){label+="（预览失败）";ImagesLabel.ToolTip=ex.Message;}
    _imagePreviews.Add(new ImagePreview(label,bitmap,image.Id));
   }
@@ -67,5 +82,5 @@ public partial class ProductEditorWindow : Window
  private void UpdateImagesLabel()=>ImagesLabel.Text=$"保留 {_imagePreviews.Count} 张图片，待删除 {DeletedImageIds.Count} 张（保存后生效）";
  private sealed record ImagePreview(string FileName,BitmapImage? Thumbnail,long? Id=null,string? LocalPath=null);
 
- private void Save_Click(object sender,RoutedEventArgs e){var sku=_fields.FirstOrDefault(x=>x.Field.SystemKey=="sku");var skuValue=sku.Field is null?"":sku.Control is System.Windows.Controls.ComboBox cb?cb.SelectedItem?.ToString()??"":((System.Windows.Controls.TextBox)sku.Control).Text;if(string.IsNullOrWhiteSpace(skuValue)){MessageBox.Show(this,"SKU 不能为空。","资料不完整",MessageBoxButton.OK,MessageBoxImage.Information);return;}DialogResult=true;}
+ private void Save_Click(object sender,RoutedEventArgs e){var sku=_fields.FirstOrDefault(x=>x.Field.SystemKey=="sku");var skuValue=sku.Field is null?"":sku.Control is System.Windows.Controls.ComboBox cb?cb.SelectedItem?.ToString()??"":((System.Windows.Controls.TextBox)sku.Control).Text;if(!_developmentMode&&string.IsNullOrWhiteSpace(skuValue)){MessageBox.Show(this,"SKU 不能为空。","资料不完整",MessageBoxButton.OK,MessageBoxImage.Information);return;}DialogResult=true;}
 }

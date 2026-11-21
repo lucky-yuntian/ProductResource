@@ -8,26 +8,28 @@ namespace ProductResource.Client;
 // 登录会话内按图片 ID 复用下载内容，并合并同时发起的重复请求。
 public sealed class ClientImageCache
 {
-    private readonly ConcurrentDictionary<long, Lazy<Task<byte[]>>> _images = new();
+    private readonly ConcurrentDictionary<string, Lazy<Task<byte[]>>> _images = new(StringComparer.Ordinal);
 
-    public async Task<byte[]> GetBytesAsync(HttpClient client, long imageId)
+    public async Task<byte[]> GetBytesAsync(HttpClient client, long imageId, bool development = false)
     {
-        var image = _images.GetOrAdd(imageId, id => new Lazy<Task<byte[]>>(
-            () => client.GetByteArrayAsync($"api/images/{id}"), LazyThreadSafetyMode.ExecutionAndPublication));
+        var route = development ? "api/development/images" : "api/images";
+        var key = $"{route}/{imageId}";
+        var image = _images.GetOrAdd(key, _ => new Lazy<Task<byte[]>>(
+            () => client.GetByteArrayAsync(key), LazyThreadSafetyMode.ExecutionAndPublication));
         try
         {
             return await image.Value;
         }
         catch
         {
-            _images.TryRemove(new KeyValuePair<long, Lazy<Task<byte[]>>>(imageId, image));
+            _images.TryRemove(new KeyValuePair<string, Lazy<Task<byte[]>>>(key, image));
             throw;
         }
     }
 
-    public async Task<BitmapImage> GetBitmapAsync(HttpClient client, long imageId, int decodePixelWidth = 0)
+    public async Task<BitmapImage> GetBitmapAsync(HttpClient client, long imageId, int decodePixelWidth = 0, bool development = false)
     {
-        var bytes = await GetBytesAsync(client, imageId);
+        var bytes = await GetBytesAsync(client, imageId, development);
         using var stream = new MemoryStream(bytes);
         var bitmap = new BitmapImage();
         bitmap.BeginInit();

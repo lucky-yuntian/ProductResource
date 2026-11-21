@@ -70,9 +70,24 @@ public partial class App : Application
                 ["App.Brush.NavigationActive"] = "#B9D4FF",
                 ["App.Brush.OnNavigationActive"] = "#111820",
                 ["App.Brush.OnNavigation"] = "#F4F8FF",
-                ["App.Brush.NavigationMuted"] = "#B6C8E0",
+                ["App.Brush.NavigationMuted"] = "#D6E4F7",
                 ["App.Brush.Error"] = "#B3261E",
-                ["App.Brush.OnError"] = "#FFFFFF"
+                ["App.Brush.OnError"] = "#FFFFFF",
+                ["App.Brush.Blue50"] = "#EAF1FB",
+                ["App.Brush.Blue100"] = "#BBD3F5",
+                ["App.Brush.Blue300"] = "#6E9FEA",
+                ["App.Brush.Blue500"] = "#185ABC",
+                ["App.Brush.Blue700"] = "#123F85",
+                ["App.Brush.Blue900"] = "#0B2A5B",
+                ["App.Brush.Success"] = "#2E7D5B",
+                ["App.Brush.OnSuccess"] = "#FFFFFF",
+                ["App.Brush.Warning"] = "#B26A00",
+                ["App.Brush.OnWarning"] = "#FFFFFF",
+                ["App.Brush.Info"] = "#185ABC",
+                ["App.Brush.OeText"] = "#8A6D3B",
+                ["App.Brush.OeSurface"] = "#FBF6EA",
+                ["App.Brush.OeBorder"] = "#E7D9B4",
+                ["App.Brush.TextHint"] = "#7C8CA0"
             }
             : new Dictionary<string, string>
             {
@@ -91,9 +106,24 @@ public partial class App : Application
                 ["App.Brush.NavigationActive"] = "#B9D4FF",
                 ["App.Brush.OnNavigationActive"] = "#111820",
                 ["App.Brush.OnNavigation"] = "#EDF4FF",
-                ["App.Brush.NavigationMuted"] = "#A5B8D0",
+                ["App.Brush.NavigationMuted"] = "#C7D8EE",
                 ["App.Brush.Error"] = "#F2B8B5",
-                ["App.Brush.OnError"] = "#601410"
+                ["App.Brush.OnError"] = "#601410",
+                ["App.Brush.Blue50"] = "#12233B",
+                ["App.Brush.Blue100"] = "#1A3355",
+                ["App.Brush.Blue300"] = "#4E79B5",
+                ["App.Brush.Blue500"] = "#A8C7FA",
+                ["App.Brush.Blue700"] = "#C7DCFF",
+                ["App.Brush.Blue900"] = "#E6EEFF",
+                ["App.Brush.Success"] = "#5DD39E",
+                ["App.Brush.OnSuccess"] = "#102B20",
+                ["App.Brush.Warning"] = "#FFB454",
+                ["App.Brush.OnWarning"] = "#3A2600",
+                ["App.Brush.Info"] = "#A8C7FA",
+                ["App.Brush.OeText"] = "#E0C589",
+                ["App.Brush.OeSurface"] = "#2A261C",
+                ["App.Brush.OeBorder"] = "#4A3F26",
+                ["App.Brush.TextHint"] = "#93A4B8"
             };
 
         foreach (var (key, value) in colors)

@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -27,9 +28,59 @@
             <SolidColorBrush x:Key="App.Brush.NavigationActive" Color="#B9D4FF" />
             <SolidColorBrush x:Key="App.Brush.OnNavigationActive" Color="#111820" />
             <SolidColorBrush x:Key="App.Brush.OnNavigation" Color="#F4F8FF" />
-            <SolidColorBrush x:Key="App.Brush.NavigationMuted" Color="#B6C8E0" />
+            <SolidColorBrush x:Key="App.Brush.NavigationMuted" Color="#D6E4F7" />
             <SolidColorBrush x:Key="App.Brush.Error" Color="#B3261E" />
             <SolidColorBrush x:Key="App.Brush.OnError" Color="#FFFFFF" />
+
+            <!-- Blue 色阶（保留 #185ABC = Blue500 品牌核心） -->
+            <SolidColorBrush x:Key="App.Brush.Blue50" Color="#EAF1FB" />
+            <SolidColorBrush x:Key="App.Brush.Blue100" Color="#BBD3F5" />
+            <SolidColorBrush x:Key="App.Brush.Blue300" Color="#6E9FEA" />
+            <SolidColorBrush x:Key="App.Brush.Blue500" Color="#185ABC" />
+            <SolidColorBrush x:Key="App.Brush.Blue700" Color="#123F85" />
+            <SolidColorBrush x:Key="App.Brush.Blue900" Color="#0B2A5B" />
+
+            <!-- 语义色（状态反馈专用） -->
+            <SolidColorBrush x:Key="App.Brush.Success" Color="#2E7D5B" />
+            <SolidColorBrush x:Key="App.Brush.OnSuccess" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="App.Brush.Warning" Color="#B26A00" />
+            <SolidColorBrush x:Key="App.Brush.OnWarning" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="App.Brush.Info" Color="#185ABC" />
+            <!-- OE 高亮：低饱和琥珀，替代纯黄 #FFFFF2CC -->
+            <SolidColorBrush x:Key="App.Brush.OeText" Color="#8A6D3B" />
+            <SolidColorBrush x:Key="App.Brush.OeSurface" Color="#FBF6EA" />
+            <SolidColorBrush x:Key="App.Brush.OeBorder" Color="#E7D9B4" />
+            <!-- 提示文字 -->
+            <SolidColorBrush x:Key="App.Brush.TextHint" Color="#7C8CA0" />
+
+            <!-- 字阶 / 间距 / 圆角 token -->
+            <sys:Double x:Key="App.Font.H1">20</sys:Double>
+            <sys:Double x:Key="App.Font.H2">16</sys:Double>
+            <sys:Double x:Key="App.Font.H3">14</sys:Double>
+            <sys:Double x:Key="App.Font.B1">14</sys:Double>
+            <sys:Double x:Key="App.Font.B2">12</sys:Double>
+            <sys:Double x:Key="App.Space.1">4</sys:Double>
+            <sys:Double x:Key="App.Space.2">8</sys:Double>
+            <sys:Double x:Key="App.Space.3">12</sys:Double>
+            <sys:Double x:Key="App.Space.4">16</sys:Double>
+            <sys:Double x:Key="App.Space.6">24</sys:Double>
+            <sys:Double x:Key="App.Space.8">32</sys:Double>
+            <CornerRadius x:Key="App.Radius.Control">6</CornerRadius>
+            <CornerRadius x:Key="App.Radius.Card">8</CornerRadius>
+            <CornerRadius x:Key="App.Radius.Panel">12</CornerRadius>
+            <CornerRadius x:Key="App.Radius.Popover">16</CornerRadius>
+
+            <!-- 统一焦点环：2px 主色虚线，替换 x:Null -->
+            <Style x:Key="App.FocusVisual">
+                <Setter Property="Control.Template">
+                    <Setter.Value>
+                        <ControlTemplate>
+                            <Rectangle Margin="-3" SnapsToDevicePixels="True" RadiusX="4" RadiusY="4"
+                                       Stroke="{DynamicResource App.Brush.Primary}" StrokeThickness="2" StrokeDashArray="1 1" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
 
             <Style TargetType="Window">
                 <Setter Property="FontFamily" Value="Segoe UI" />
@@ -50,14 +101,14 @@
                 <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource App.Brush.Outline}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="materialDesign:ButtonAssist.CornerRadius" Value="12" />
+                <Setter Property="materialDesign:ButtonAssist.CornerRadius" Value="6" />
                 <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="12" SnapsToDevicePixels="True">
+                                    CornerRadius="6" SnapsToDevicePixels="True">
                                 <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                   Margin="{TemplateBinding Padding}" RecognizesAccessKey="True" />
@@ -116,7 +167,7 @@
                 <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
                 <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
-                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="10" />
+                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="6" />
             </Style>
             <Style TargetType="PasswordBox" BasedOn="{StaticResource MaterialDesignOutlinedPasswordBox}">
                 <Setter Property="MinHeight" Value="44" />
@@ -124,14 +175,14 @@
                 <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
                 <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
-                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="10" />
+                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="6" />
             </Style>
             <Style TargetType="ComboBox" BasedOn="{StaticResource MaterialDesignOutlinedComboBox}">
                 <Setter Property="MinHeight" Value="44" />
                 <Setter Property="Padding" Value="12,7" />
                 <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
                 <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
-                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="10" />
+                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="6" />
             </Style>
             <Style TargetType="CheckBox" BasedOn="{StaticResource MaterialDesignCheckBox}">
                 <Setter Property="MinHeight" Value="40" />
@@ -258,7 +309,7 @@
                 <Setter Property="Padding" Value="0" />
                 <Setter Property="Margin" Value="0" />
                 <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
-                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="FocusVisualStyle" Value="{StaticResource App.FocusVisual}" />
             </Style>
             <Style x:Key="ChromeCloseButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
                 <Style.Triggers>
@@ -273,7 +324,7 @@
                 <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource App.Brush.OutlineVariant}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="CornerRadius" Value="8" />
                 <Setter Property="Padding" Value="12" />
                 <Setter Property="Margin" Value="0,0,10,10" />
                 <Setter Property="MinHeight" Value="64" />

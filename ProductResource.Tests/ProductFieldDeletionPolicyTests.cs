@@ -6,18 +6,19 @@ namespace ProductResource.Tests;
 
 public sealed class ProductFieldDeletionPolicyTests
 {
-    // 即使其他账号拥有管理员角色，也不能删除字段；SKU 始终受保护。
+    // 删除需要模块权限或内置 admin，SKU 始终受保护。
     [Theory]
-    [InlineData("admin", null, true)]
-    [InlineData("admin", "brand", true)]
-    [InlineData("admin", "description", true)]
-    [InlineData("admin", "sku", false)]
-    [InlineData("admin", "SKU", false)]
-    [InlineData("manager", "brand", false)]
-    [InlineData("employee", null, false)]
-    public void DeletionRequiresBuiltInAdminAndNonSku(string username, string? systemKey, bool expected)
+    [InlineData("admin", null, true, false, false, true)]
+    [InlineData("admin", "brand", true, false, false, true)]
+    [InlineData("manager", "brand", false, true, false, true)]
+    [InlineData("manager", "brand", true, true, false, false)]
+    [InlineData("manager", "brand", true, true, true, true)]
+    [InlineData("employee", null, false, false, false, false)]
+    [InlineData("admin", "sku", true, true, true, false)]
+    [InlineData("manager", "sku", false, true, true, false)]
+    public void DeletionRequiresModulePermissionAndUsedFieldPermission(string username, string? systemKey, bool isUsed, bool hasDeletePermission, bool hasDeleteUsedPermission, bool expected)
     {
-        Assert.Equal(expected, ProductFieldDeletionPolicy.CanDelete(username, systemKey));
+        Assert.Equal(expected, ProductFieldDeletionPolicy.CanDelete(username, systemKey, isUsed, hasDeletePermission, hasDeleteUsedPermission));
     }
 
     // 清除历史中的品牌时保留匹配关系、SKU、OE 以及图片标识。

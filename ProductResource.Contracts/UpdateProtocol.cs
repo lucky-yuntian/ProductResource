@@ -12,9 +12,9 @@ public sealed class UpdateProtocol(HttpClient http)
 {
     public const string Address = "https://update.yuntan.top";
     public const string ClientId = "product-resource-client";
-    public const string ClientVersion = "1.0.1";
+    public const string ClientVersion = "1.0.2";
     public const string ServerId = "product-resource-server";
-    public const string ServerVersion = "1.0.1";
+    public const string ServerVersion = "1.0.2";
 
     public static string VersionFor(string appId) => appId switch
     {

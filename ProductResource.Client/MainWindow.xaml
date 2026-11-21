@@ -181,11 +181,18 @@
                                         <Button x:Name="CategoryArchiveNav" Tag="categoryArchive" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="TagMultipleOutline" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="分类档案" VerticalAlignment="Center" /></StackPanel></Button>
                                     </StackPanel>
                                 </Expander>
+                                <Expander x:Name="DevelopmentGroupExpander" Header="开发资料" IsExpanded="False" Margin="4,8,4,0" Style="{StaticResource NavigationExpander}">
+                                    <StackPanel>
+                                        <Button x:Name="DevelopmentArchiveNav" Tag="developmentArchive" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="FileDocumentMultipleOutline" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="开发档案" VerticalAlignment="Center" /></StackPanel></Button>
+                                        <Button x:Name="DevelopmentCategoryArchiveNav" Tag="developmentCategoryArchive" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="TagMultipleOutline" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="分类档案" VerticalAlignment="Center" /></StackPanel></Button>
+                                    </StackPanel>
+                                </Expander>
                                 <Expander x:Name="UserGroupExpander" Header="用户管理" IsExpanded="False" Margin="4,8,4,0" Visibility="Collapsed" Style="{StaticResource NavigationExpander}">
                                     <StackPanel>
                                         <Button x:Name="UserCreateNav" Tag="users" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="AccountMultipleOutline" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="用户创建" VerticalAlignment="Center" /></StackPanel></Button>
                                         <Button x:Name="RoleNav" Tag="roles" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="BadgeAccountOutline" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="角色管理" VerticalAlignment="Center" /></StackPanel></Button>
                                         <Button x:Name="PermissionNav" Tag="permissions" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="ShieldKeyOutline" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="权限管理" VerticalAlignment="Center" /></StackPanel></Button>
+                                        <Button x:Name="OperationLogsNav" Tag="operationLogs" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="ClipboardTextClockOutline" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="操作日志" VerticalAlignment="Center" /></StackPanel></Button>
                                     </StackPanel>
                                 </Expander>
                                 <Expander Header="个人设置" IsExpanded="False" Margin="4,8,4,0" Style="{StaticResource NavigationExpander}">
@@ -270,7 +277,7 @@
                                         <ColumnDefinition Width="0.9*" MinWidth="260" />
                                     </Grid.ColumnDefinitions>
                                     <Border x:Name="ProductListPanel" Grid.Row="0" Grid.Column="0" Margin="0,0,0,0" Style="{StaticResource FieldCard}" Padding="10">
-                                        <Grid>
+                                        <Grid x:Name="ProductDetailsLayout">
                                             <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                             <DataGrid x:Name="ProductsGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" CanUserAddRows="False" CanUserResizeColumns="True" CanUserReorderColumns="False" RowHeight="68" SelectionChanged="ProductsGrid_SelectionChanged" />
                                             <DockPanel Grid.Row="1" Margin="0,4,0,0" LastChildFill="False">
@@ -301,26 +308,33 @@
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
                                             <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                                <StackPanel>
+                                                 <StackPanel>
+                                                     <Border x:Name="DevelopmentImageCard" Visibility="Collapsed" Style="{StaticResource DetailFieldCard}" Margin="0,0,0,8" Padding="6">
+                                                         <ListBox x:Name="DevelopmentImageThumbnails" Height="56" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled" PreviewMouseLeftButtonUp="DevelopmentImageThumbnails_PreviewMouseLeftButtonUp">
+                                                             <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                                                             <ListBox.ItemTemplate><DataTemplate><Image Source="{Binding Thumbnail}" Width="48" Height="48" Margin="3" Stretch="Uniform" /></DataTemplate></ListBox.ItemTemplate>
+                                                         </ListBox>
+                                                     </Border>
                                                     <Grid Margin="0,0,0,8">
                                                         <Grid.ColumnDefinitions><ColumnDefinition Width="250" /><ColumnDefinition Width="250" /></Grid.ColumnDefinitions>
-                                                        <Border Style="{StaticResource DetailFieldCard}" Margin="0,0,8,0" Padding="10">
+                                                        <Border x:Name="DetailSkuCard" Style="{StaticResource DetailFieldCard}" Margin="0,0,8,0" Padding="10">
                                                             <StackPanel><TextBlock x:Name="DetailSkuLabel" Text="SKU" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailSku" Text="—" MinHeight="18" MaxHeight="52" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
                                                         </Border>
-                                                        <Border Grid.Column="1" Style="{StaticResource DetailFieldCard}" Margin="0,0,8,0" Padding="10">
+                                                        <Border x:Name="DetailBrandCard" Grid.Column="1" Style="{StaticResource DetailFieldCard}" Margin="0,0,8,0" Padding="10">
                                                             <StackPanel><TextBlock x:Name="DetailBrandLabel" Text="品牌" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailBrand" Text="—" MinHeight="18" MaxHeight="52" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
                                                         </Border>
                                                     </Grid>
                                                     <Border x:Name="OeDetailCard" Style="{StaticResource DetailFieldCard}" Background="#FFFFF2CC" Margin="0,0,0,8" Padding="10">
                                                         <StackPanel><TextBlock Text="OE 号" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailOe" MinHeight="18" MaxHeight="132" VerticalAlignment="Top" /></StackPanel>
                                                     </Border>
-                                                    <Border Style="{StaticResource DetailFieldCard}" Margin="0,0,0,8" Padding="10">
+                                                    <Border x:Name="CustomerDetailCard" Style="{StaticResource DetailFieldCard}" Margin="0,0,0,8" Padding="10">
                                                         <StackPanel><TextBlock Text="客户号" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailCustomer" MinHeight="18" MaxHeight="132" VerticalAlignment="Top" /></StackPanel>
                                                     </Border>
-                                                    <Border Style="{StaticResource DetailFieldCard}" Margin="0,0,0,8" Padding="10">
+                                                    <Border x:Name="DescriptionDetailCard" Style="{StaticResource DetailFieldCard}" Margin="0,0,0,8" Padding="10">
                                                         <StackPanel><TextBlock x:Name="DetailDescriptionLabel" Text="产品描述" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailDescription" MinHeight="18" MaxHeight="132" VerticalAlignment="Top" /></StackPanel>
                                                     </Border>
                                                     <Grid x:Name="DetailFields" SizeChanged="DetailFields_SizeChanged" />
+                                                    <StackPanel x:Name="MilestoneDetailsPanel" Visibility="Collapsed" Margin="0,4,0,0" />
                                                 </StackPanel>
                                             </ScrollViewer>
                                             <ListBox x:Name="ImageThumbnails" Grid.Row="1" Height="68" Margin="0,8,0,0" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled" SelectionChanged="ImageThumbnails_SelectionChanged">
@@ -427,17 +441,20 @@
                                 <DockPanel Grid.Row="2" Margin="0,8,0,0" LastChildFill="False"><Button Content="上一页" Style="{StaticResource CompactPageButton}" Click="NumberPrevious_Click"/><TextBlock x:Name="NumberPageInfo" VerticalAlignment="Center" Margin="8,0"/><TextBlock Text="每页" VerticalAlignment="Center"/><ComboBox x:Name="NumberPageSize" Width="84" Style="{StaticResource CompactPicker}" Margin="6,0" SelectionChanged="NumberPageSize_SelectionChanged"><ComboBoxItem Content="20"/><ComboBoxItem Content="50"/><ComboBoxItem Content="100"/><ComboBoxItem Content="200"/><ComboBoxItem Content="全部"/></ComboBox><Button Content="下一页" Style="{StaticResource CompactPageButton}" Margin="8,0,0,0" Click="NumberNext_Click"/></DockPanel>
                             </Grid>
                             <Grid x:Name="DictionaryPanel" Visibility="Collapsed">
-                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                                <StackPanel Margin="4,4,4,12">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="160" /></Grid.RowDefinitions>
+                                <StackPanel x:Name="DictionaryHeader" Grid.Row="0" Margin="4,4,4,12">
                                     <TextBlock Text="分类档案" FontSize="18" FontWeight="SemiBold" />
-                                    <WrapPanel Margin="0,10,0,8">
+                                    <WrapPanel x:Name="DictionaryToolbar" Margin="0,10,0,8">
                                         <ComboBox x:Name="DictionaryKind" Width="200" Height="44" MinHeight="44" Margin="0,0,8,0" Style="{StaticResource CompactPicker}" />
                                         <TextBox x:Name="DictionaryName" Width="220" Margin="0,0,8,0" />
                                         <Button Content="新增选项" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="AddDictionary_Click" />
                                         <Button Content="刷新" Style="{StaticResource TonalButton}" Margin="0" Click="LoadDictionary_Click" />
                                     </WrapPanel>
                                 </StackPanel>
-                                <DataGrid x:Name="DictionaryGrid" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" />
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel x:Name="DictionaryDynamicContent" />
+                                </ScrollViewer>
+                                <DataGrid x:Name="DictionaryGrid" Grid.Row="2" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" />
                             </Grid>
                             <Grid x:Name="UsersPanel" Visibility="Collapsed">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -486,6 +503,41 @@
                                     <DataGrid.Columns><DataGridTextColumn Header="角色名称" Binding="{Binding Name}" Width="2*" /><DataGridTextColumn Header="类型" Binding="{Binding TypeDisplay}" Width="*" /></DataGrid.Columns>
                                 </DataGrid>
                                 <WrapPanel Grid.Row="2" Margin="0,10,0,0"><TextBox x:Name="EditRoleName" Width="240" ToolTip="修改角色名称" /><Button Content="保存名称" Style="{StaticResource PrimaryButton}" Margin="8,0" Click="SaveRole_Click" /><Button Content="删除角色" Style="{StaticResource DangerButton}" Click="DeleteRole_Click" /></WrapPanel>
+                            </Grid>
+                            <Grid x:Name="OperationLogsPanel" Visibility="Collapsed">
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <StackPanel Grid.Row="0" Margin="4,4,4,12">
+                                    <TextBlock Text="操作日志" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <DatePicker x:Name="OperationLogFrom" Width="150" Margin="0,0,8,0"/>
+                                        <DatePicker x:Name="OperationLogTo" Width="150" Margin="0,0,8,0"/>
+                                        <TextBox x:Name="OperationLogUsername" Width="150" ToolTip="操作者编码或显示名称" Margin="0,0,8,0"/>
+                                        <ComboBox x:Name="OperationLogModule" Width="150" Style="{StaticResource CompactPicker}" Margin="0,0,8,0"><ComboBoxItem Content="全部模块"/><ComboBoxItem Content="认证"/><ComboBoxItem Content="产品资料"/><ComboBoxItem Content="开发资料"/><ComboBoxItem Content="用户管理"/><ComboBoxItem Content="批量查询"/><ComboBoxItem Content="取号器"/><ComboBoxItem Content="系统设置"/></ComboBox>
+                                        <ComboBox x:Name="OperationLogAction" Width="120" Style="{StaticResource CompactPicker}" Margin="0,0,8,0"><ComboBoxItem Content="全部动作"/><ComboBoxItem Content="登录"/><ComboBoxItem Content="新增"/><ComboBoxItem Content="修改"/><ComboBoxItem Content="删除"/><ComboBoxItem Content="密码修改"/><ComboBoxItem Content="密码重置"/></ComboBox>
+                                        <Button Content="查询" Style="{StaticResource PrimaryButton}" Click="SearchOperationLogs_Click"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                                <DataGrid x:Name="OperationLogsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionChanged="OperationLogsGrid_SelectionChanged">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="时间" Binding="{Binding LocalTime}" Width="160"/>
+                                        <DataGridTextColumn Header="操作者" Binding="{Binding DisplayUser}" Width="150"/>
+                                        <DataGridTextColumn Header="IP" Binding="{Binding IpAddress}" Width="130"/>
+                                        <DataGridTextColumn Header="模块" Binding="{Binding Module}" Width="100"/>
+                                        <DataGridTextColumn Header="动作" Binding="{Binding ActionType}" Width="90"/>
+                                        <DataGridTextColumn Header="对象" Binding="{Binding DisplayObject}" Width="220"/>
+                                        <DataGridTextColumn Header="摘要" Binding="{Binding Summary}" Width="*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,8,0,8">
+                                    <Button Content="上一页" Style="{StaticResource CompactPageButton}" Click="OperationLogsPrevious_Click"/>
+                                    <TextBlock x:Name="OperationLogsPageInfo" VerticalAlignment="Center" Margin="10,0"/>
+                                    <Button Content="下一页" Style="{StaticResource CompactPageButton}" Click="OperationLogsNext_Click"/>
+                                </DockPanel>
+                                <Grid Grid.Row="3" MinHeight="150" MaxHeight="240">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,8,0"><TextBlock Text="变更前" FontWeight="SemiBold" Margin="0,0,0,5"/><TextBox x:Name="OperationLogBefore" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="8,0,0,0"><TextBlock Text="变更后" FontWeight="SemiBold" Margin="0,0,0,5"/><TextBox x:Name="OperationLogAfter" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></StackPanel>
+                                </Grid>
                             </Grid>
                         </Grid>
                     </Grid>

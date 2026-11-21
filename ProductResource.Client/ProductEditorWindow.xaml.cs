@@ -16,11 +16,13 @@ public partial class ProductEditorWindow : Window
  private readonly List<(ProductFieldDto Field,System.Windows.Controls.Control Control)> _fields=[];
  private readonly List<(long FieldId,System.Windows.Controls.CheckBox CheckBox)> _milestoneFields=[];
  private readonly bool _developmentMode;
+ private readonly ToastService _toast;
  public string ImageUrlValue=>ImageUrl.Text.Trim();
 
  public ProductEditorWindow(ProductDto? product,IEnumerable<DictionaryItemDto> brands,IEnumerable<ProductFieldDto>? fields=null,bool developmentMode=false,string developmentSkuLabel="SKU")
  {
-  InitializeComponent();_developmentMode=developmentMode;ImagePreviewList.ItemsSource=_imagePreviews;if(_developmentMode){Title="开发档案";EditorHeading.Text="开发档案";DevelopmentSkuPanel.Visibility=Visibility.Visible;DevelopmentSkuLabel.Text=string.IsNullOrWhiteSpace(developmentSkuLabel)?"SKU":developmentSkuLabel;DevelopmentMilestonePanel.Visibility=Visibility.Visible;DevelopmentSku.Text=product?.Sku??"";OeInputPanel.Visibility=Visibility.Collapsed;CustomerInputPanel.Visibility=Visibility.Collapsed;}
+  InitializeComponent();_toast=new ToastService(ToastHost);_developmentMode=developmentMode;ImagePreviewList.ItemsSource=_imagePreviews;
+  if(product is not null){var stamp=product.UpdatedAtUtc!=default?product.UpdatedAtUtc:product.CreatedAtUtc;LastModifiedText.Text=stamp!=default?$"上次修改：{stamp.ToLocalTime():yyyy-MM-dd HH:mm}"+(string.IsNullOrWhiteSpace(product.UpdatedByUsername)?"":$" · {product.UpdatedByUsername}"):"";}if(_developmentMode){Title="开发档案";EditorHeading.Text="开发档案";DevelopmentSkuPanel.Visibility=Visibility.Visible;DevelopmentSkuLabel.Text=string.IsNullOrWhiteSpace(developmentSkuLabel)?"SKU":developmentSkuLabel;DevelopmentMilestonePanel.Visibility=Visibility.Visible;DevelopmentSku.Text=product?.Sku??"";OeInputPanel.Visibility=Visibility.Collapsed;CustomerInputPanel.Visibility=Visibility.Collapsed;}
   foreach(var field in fields??[])
   {
    if(!field.IsActive)continue;
@@ -31,6 +33,7 @@ public partial class ProductEditorWindow : Window
    }
    if(field.Type=="Milestone")continue;
    var label=new System.Windows.Controls.TextBlock{Text=field.Name,FontWeight=FontWeights.Medium,Margin=new Thickness(0,0,0,5)};
+   if(field.SystemKey=="sku"){var star=new System.Windows.Documents.Run{Text=" *",Foreground=(System.Windows.Media.Brush)FindResource("App.Brush.Error")};label.Inlines.Add(star);}
    System.Windows.Controls.Control control;
    if(field.Type=="Select")control=new System.Windows.Controls.ComboBox{Padding=new Thickness(8),ItemsSource=field.Options.Where(x=>x.IsActive).Select(x=>x.Name).ToArray(),IsEditable=false};
    else control=new System.Windows.Controls.TextBox{Padding=new Thickness(8)};
@@ -59,7 +62,7 @@ public partial class ProductEditorWindow : Window
  }
 
  private static string[] SplitNumbers(string text)=>text.Split([';','；','/','\\','\r','\n'],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
- private void AddImages_Click(object sender,RoutedEventArgs e){var d=new OpenFileDialog{Filter="产品图片|*.jpg;*.jpeg;*.png;*.webp",Multiselect=true};if(d.ShowDialog()!=true)return;foreach(var path in d.FileNames.Distinct(StringComparer.OrdinalIgnoreCase)){if(ImagePaths.Contains(path,StringComparer.OrdinalIgnoreCase))continue;try{var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=240;bitmap.UriSource=new Uri(Path.GetFullPath(path));bitmap.EndInit();bitmap.Freeze();ImagePaths.Add(path);_imagePreviews.Add(new ImagePreview(Path.GetFileName(path),bitmap,LocalPath:path));}catch(Exception ex){MessageBox.Show(this,$"无法预览图片“{Path.GetFileName(path)}”：{ex.Message}","图片读取失败",MessageBoxButton.OK,MessageBoxImage.Warning);}}UpdateImagesLabel();}
+ private void AddImages_Click(object sender,RoutedEventArgs e){var d=new OpenFileDialog{Filter="产品图片|*.jpg;*.jpeg;*.png;*.webp",Multiselect=true};if(d.ShowDialog()!=true)return;foreach(var path in d.FileNames.Distinct(StringComparer.OrdinalIgnoreCase)){if(ImagePaths.Contains(path,StringComparer.OrdinalIgnoreCase))continue;try{var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=240;bitmap.UriSource=new Uri(Path.GetFullPath(path));bitmap.EndInit();bitmap.Freeze();ImagePaths.Add(path);_imagePreviews.Add(new ImagePreview(Path.GetFileName(path),bitmap,LocalPath:path));}catch(Exception ex){_toast.Warning($"无法预览图片“{Path.GetFileName(path)}”：{ex.Message}");}}UpdateImagesLabel();}
  // 使用与主界面相同的已认证 HTTP 客户端读取 NAS/URL 图片。
  public async Task LoadExistingImagesAsync(ProductDto? product,System.Net.Http.HttpClient http)
  {
@@ -82,5 +85,5 @@ public partial class ProductEditorWindow : Window
  private void UpdateImagesLabel()=>ImagesLabel.Text=$"保留 {_imagePreviews.Count} 张图片，待删除 {DeletedImageIds.Count} 张（保存后生效）";
  private sealed record ImagePreview(string FileName,BitmapImage? Thumbnail,long? Id=null,string? LocalPath=null);
 
- private void Save_Click(object sender,RoutedEventArgs e){var sku=_fields.FirstOrDefault(x=>x.Field.SystemKey=="sku");var skuValue=sku.Field is null?"":sku.Control is System.Windows.Controls.ComboBox cb?cb.SelectedItem?.ToString()??"":((System.Windows.Controls.TextBox)sku.Control).Text;if(!_developmentMode&&string.IsNullOrWhiteSpace(skuValue)){MessageBox.Show(this,"SKU 不能为空。","资料不完整",MessageBoxButton.OK,MessageBoxImage.Information);return;}DialogResult=true;}
+ private void Save_Click(object sender,RoutedEventArgs e){var sku=_fields.FirstOrDefault(x=>x.Field.SystemKey=="sku");var skuValue=sku.Field is null?"":sku.Control is System.Windows.Controls.ComboBox cb?cb.SelectedItem?.ToString()??"":((System.Windows.Controls.TextBox)sku.Control).Text;if(!_developmentMode&&string.IsNullOrWhiteSpace(skuValue)){_toast.Warning("SKU 不能为空");return;}DialogResult=true;}
 }

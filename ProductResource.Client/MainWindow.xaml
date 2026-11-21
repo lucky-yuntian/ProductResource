@@ -8,6 +8,36 @@
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
         shell:WindowChrome.WindowChrome="{StaticResource AppWindowChrome}">
     <Window.Resources>
+        <Style x:Key="FilterChip" TargetType="ToggleButton">
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{DynamicResource App.Brush.SurfaceVariant}" />
+            <Setter Property="Foreground" Value="{DynamicResource App.Brush.TextSecondary}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource App.Brush.Outline}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="ChipBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="15" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource App.Brush.Selection}" />
+                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource App.Brush.Primary}" />
+                                <Setter Property="Foreground" Value="{DynamicResource App.Brush.Primary}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource App.Brush.Primary}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="NavButton" TargetType="Button" BasedOn="{StaticResource TonalButton}">
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="Margin" Value="0,2" />
@@ -156,7 +186,7 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Margin="8,8,8,18">
                             <DockPanel LastChildFill="True">
-                                <materialDesign:PackIcon Kind="CubeOutline" Width="30" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="#77B7FF" />
+                                <materialDesign:PackIcon Kind="CubeOutline" Width="30" Height="30" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource App.Brush.NavigationActive}" />
                                 <StackPanel>
                                     <TextBlock Text="产品管理平台" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource App.Brush.OnNavigation}" />
                                     <TextBlock Text="产品资源" FontSize="12" Foreground="{DynamicResource App.Brush.NavigationMuted}" Margin="0,3,0,0" />
@@ -172,6 +202,7 @@
                         </StackPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
+                                <Button x:Name="DashboardNav" Tag="dashboard" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="ViewDashboardOutline" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="工作台" VerticalAlignment="Center" /></StackPanel></Button>
                                 <Button x:Name="SearchNav" Tag="products" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="Magnify" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="产品搜索" VerticalAlignment="Center" /></StackPanel></Button>
                                 <Button x:Name="NumberingNav" Tag="numbering" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="Counter" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="取号器" VerticalAlignment="Center" /></StackPanel></Button>
                                 <Button x:Name="BatchNav" Tag="batchQuery" Style="{StaticResource NavButton}" Click="Navigate_Click"><StackPanel Orientation="Horizontal"><materialDesign:PackIcon Kind="TableSearch" Width="18" Height="18" Margin="0,0,12,0" VerticalAlignment="Center" /><TextBlock Text="批量 OE 查询" VerticalAlignment="Center" /></StackPanel></Button>
@@ -208,21 +239,33 @@
 
                 <Grid x:Name="MainContent" Grid.Column="1" Margin="16,12,16,16">
                     <Grid x:Name="LoginPanel" Visibility="Visible">
-                        <Border Width="440" MaxWidth="440" Padding="32" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        <Border Width="460" MaxWidth="460" HorizontalAlignment="Center" VerticalAlignment="Center"
                                 Background="{DynamicResource App.Brush.Surface}" BorderBrush="{DynamicResource App.Brush.OutlineVariant}"
-                                BorderThickness="1" CornerRadius="16">
+                                BorderThickness="1" CornerRadius="{DynamicResource App.Radius.Panel}" ClipToBounds="True">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.16" Color="#173B70" />
+                            </Border.Effect>
                             <StackPanel>
-                                <TextBlock Text="登录产品资源管理" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                <TextBlock Text="使用内部账号访问产品资料" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,22" />
-                                <TextBlock Text="服务端地址" Margin="0,0,0,4" />
-                                <TextBox x:Name="ApiUrl" Text="http://192.168.110.33:8088" Margin="0,0,0,12" />
-                                <TextBlock Text="用户名" Margin="0,0,0,4" />
-                                <TextBox x:Name="Username" Text="admin" Margin="0,0,0,12" />
-                                <TextBlock Text="密码" Margin="0,0,0,4" />
-                                <PasswordBox x:Name="Password" Margin="0,0,0,8" />
-                                <CheckBox x:Name="RememberPassword" Content="记住密码" Margin="2,0,0,16" />
-                                <Button Content="登录" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch" Click="Login_Click" />
-                                <TextBlock x:Name="LoginStatus" Margin="0,12,0,0" Foreground="{DynamicResource App.Brush.Error}" TextWrapping="Wrap" />
+                                <!-- 品牌头：渐变主色条 + Logo，建立第一眼识别 -->
+                                <Border Height="8" Background="{DynamicResource App.Brush.Primary}" />
+                                <StackPanel Margin="32,24,32,20">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                        <Border Width="44" Height="44" CornerRadius="12" Background="{DynamicResource App.Brush.Blue50}" Margin="0,0,12,0">
+                                            <materialDesign:PackIcon Kind="CubeOutline" Width="26" Height="26" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource App.Brush.Primary}" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="登录产品资源管理" FontSize="{DynamicResource App.Font.H1}" FontWeight="SemiBold" />
+                                            <TextBlock Text="使用内部账号访问产品资料" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <TextBox x:Name="ApiUrl" Margin="0,0,0,14" materialDesign:HintAssist.Hint="服务端地址，例如 http://192.168.1.20:8000" />
+                                    <TextBox x:Name="Username" Text="admin" Margin="0,0,0,14" materialDesign:HintAssist.Hint="用户名" />
+                                    <PasswordBox x:Name="Password" Margin="0,0,0,10" materialDesign:HintAssist.Hint="密码" />
+                                    <CheckBox x:Name="RememberPassword" Content="记住密码" Margin="2,0,0,18" />
+                                    <Button Content="登录" Style="{StaticResource PrimaryButton}" Height="44" HorizontalAlignment="Stretch" Click="Login_Click" />
+                                    <TextBlock x:Name="LoginStatus" Margin="0,12,0,0" Foreground="{DynamicResource App.Brush.Error}" TextWrapping="Wrap"
+                                               AutomationProperties.LiveSetting="Assertive" Visibility="Collapsed" />
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -236,13 +279,68 @@
                         <DockPanel Margin="4,0,4,12">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <materialDesign:PackIcon Kind="HomeOutline" Width="16" Height="16" Margin="0,0,8,0" Foreground="{DynamicResource App.Brush.TextSecondary}" />
-                                <TextBlock Text="首页" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" VerticalAlignment="Center" />
-                                <TextBlock Text="  /  产品资源" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="BreadcrumbHome" Text="首页" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="BreadcrumbCurrent" Text="/ 工作台" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" VerticalAlignment="Center" />
                             </StackPanel>
                             <TextBlock x:Name="Status" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource App.Brush.TextSecondary}" TextTrimming="CharacterEllipsis" MaxWidth="420" />
                         </DockPanel>
                         <Grid Grid.Row="1">
-                            <Grid x:Name="ProductsPanel">
+                            <!-- 工作台首页 -->
+                            <Grid x:Name="DashboardPanel" Visibility="Collapsed" Margin="4,4,4,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Border Style="{StaticResource FieldCard}" Padding="20" Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <TextBlock x:Name="DashboardGreeting" Text="欢迎回来" FontSize="{DynamicResource App.Font.H1}" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="DashboardSubtitle" Text="产品资源管理工作台" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,6,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,14">
+                                    <Border Style="{StaticResource FieldCard}" Padding="16" Margin="0,0,10,0">
+                                        <StackPanel>
+                                            <TextBlock Text="产品总数" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" />
+                                            <TextBlock x:Name="MetricProducts" Text="—" FontSize="24" FontWeight="SemiBold" Margin="0,8,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource FieldCard}" Padding="16" Margin="0,0,10,0">
+                                        <StackPanel>
+                                            <TextBlock Text="取号记录" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" />
+                                            <TextBlock x:Name="MetricNumbers" Text="—" FontSize="24" FontWeight="SemiBold" Margin="0,8,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource FieldCard}" Padding="16" Margin="0,0,10,0">
+                                        <StackPanel>
+                                            <TextBlock Text="可用字段" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" />
+                                            <TextBlock x:Name="MetricFields" Text="—" FontSize="24" FontWeight="SemiBold" Margin="0,8,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource FieldCard}" Padding="16">
+                                        <StackPanel>
+                                            <TextBlock Text="显示字段" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" />
+                                            <TextBlock x:Name="MetricColumns" Text="—" FontSize="24" FontWeight="SemiBold" Margin="0,8,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                                <Grid Grid.Row="2">
+                                    <StackPanel x:Name="DashboardSkeleton" Visibility="Collapsed">
+                                        <Border Height="24" Background="{DynamicResource App.Brush.SurfaceVariant}" CornerRadius="6" Margin="0,0,0,10" />
+                                        <Border Height="24" Background="{DynamicResource App.Brush.SurfaceVariant}" CornerRadius="6" Margin="0,0,0,10" />
+                                        <Border Height="24" Background="{DynamicResource App.Brush.SurfaceVariant}" CornerRadius="6" />
+                                    </StackPanel>
+                                    <WrapPanel x:Name="DashboardShortcuts" VerticalAlignment="Top">
+                                        <Button Content="产品搜索" Style="{StaticResource TonalButton}" Tag="products" Click="Navigate_Click" Margin="0,0,10,10" />
+                                        <Button Content="批量 OE 查询" Style="{StaticResource TonalButton}" Tag="batchQuery" Click="Navigate_Click" Margin="0,0,10,10" />
+                                        <Button Content="取号器" Style="{StaticResource TonalButton}" Tag="numbering" Click="Navigate_Click" Margin="0,0,10,10" />
+                                        <Button Content="产品档案" Style="{StaticResource TonalButton}" Tag="productArchive" Click="Navigate_Click" Margin="0,0,10,10" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="DashboardEmpty" Text="暂无数据" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource App.Brush.TextHint}" />
+                                </Grid>
+                            </Grid>
+
+                            <Grid x:Name="ProductsPanel" Visibility="Collapsed">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0" Margin="0,0,0,12">
                                     <DockPanel Margin="2,2,2,14">
@@ -251,19 +349,29 @@
                                             <TextBlock x:Name="ProductsHeading" Text="产品搜索" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </DockPanel>
-                                    <DockPanel>
-                                        <WrapPanel VerticalAlignment="Center">
-                                            <TextBox x:Name="SearchText" MinWidth="180" Width="320" ToolTip="产品名称、OE 号或筛选字段" />
+                                    <Grid>
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <TextBox x:Name="SearchText" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Stretch"
+                                                 materialDesign:HintAssist.Hint="搜索产品名称、OE 号、客户号…" KeyDown="SearchText_KeyDown" />
+                                        <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Button Content="搜索" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Click="Search_Click" />
-                                            <Button x:Name="SearchFilterButton" Content="搜索字段" Style="{StaticResource TonalButton}" Margin="8,0,0,0" Click="SearchFilter_Click" />
+                                            <Button x:Name="SearchFilterButton" Content="更多筛选" Style="{StaticResource TonalButton}" Margin="8,0,0,0" Click="SearchFilter_Click" />
+                                            <Button x:Name="MoreActionsButton" Content="更多操作 ▾" Style="{StaticResource TonalButton}" Margin="8,0,0,0" Click="MoreActionsButton_Click" />
                                             <CheckBox x:Name="ShowInactive" Content="显示停用" VerticalAlignment="Center" Margin="10,0,8,0" Click="Search_Click" />
+                                        </StackPanel>
+                                        <WrapPanel x:Name="QuickFiltersPanel" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                                            <ToggleButton Content="仅启用" Style="{StaticResource FilterChip}" Margin="0,0,8,0" Click="QuickFilter_Click" Tag="active" />
+                                            <ToggleButton Content="有图片" Style="{StaticResource FilterChip}" Margin="0,0,8,0" Click="QuickFilter_Click" Tag="image" />
+                                            <ToggleButton Content="OE 号" Style="{StaticResource FilterChip}" Margin="0,0,8,0" Click="QuickFilter_Click" Tag="oe" />
+                                            <ToggleButton Content="客户号" Style="{StaticResource FilterChip}" Margin="0,0,8,0" Click="QuickFilter_Click" Tag="customer" />
                                         </WrapPanel>
                                         <Popup x:Name="SearchFilterPopup" PlacementTarget="{Binding ElementName=SearchFilterButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
                                             <Border Background="{DynamicResource App.Brush.Surface}" BorderBrush="{DynamicResource App.Brush.Outline}" BorderThickness="1" Padding="12" MinWidth="240" MaxWidth="520" CornerRadius="12">
                                                 <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="SearchFilterItems" /></ScrollViewer>
                                             </Border>
                                         </Popup>
-                                    </DockPanel>
+                                    </Grid>
                                 </StackPanel>
                                 <Grid x:Name="ProductContentGrid" Grid.Row="1" SizeChanged="ProductContentGrid_SizeChanged">
                                     <Grid.RowDefinitions>
@@ -301,7 +409,7 @@
                                         </Border>
                                     </Border>
                                     <Border x:Name="ProductDetailsPanel" Grid.Row="0" Grid.Column="2" Grid.RowSpan="3" Style="{StaticResource FieldCard}" Padding="10">
-                                        <Grid>
+                                        <Grid x:Name="ProductDetailContentGrid">
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="*" />
                                                 <RowDefinition Height="68" />
@@ -324,7 +432,7 @@
                                                             <StackPanel><TextBlock x:Name="DetailBrandLabel" Text="品牌" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailBrand" Text="—" MinHeight="18" MaxHeight="52" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/></StackPanel>
                                                         </Border>
                                                     </Grid>
-                                                    <Border x:Name="OeDetailCard" Style="{StaticResource DetailFieldCard}" Background="#FFFFF2CC" Margin="0,0,0,8" Padding="10">
+                                                    <Border x:Name="OeDetailCard" Style="{StaticResource DetailFieldCard}" Background="{DynamicResource App.Brush.OeSurface}" BorderBrush="{DynamicResource App.Brush.OeBorder}" Margin="0,0,0,8" Padding="10">
                                                         <StackPanel><TextBlock Text="OE 号" FontSize="12" Foreground="{DynamicResource App.Brush.TextSecondary}" Margin="0,0,0,5"/><local:SelectableDetailText x:Name="DetailOe" MinHeight="18" MaxHeight="132" VerticalAlignment="Top" /></StackPanel>
                                                     </Border>
                                                     <Border x:Name="CustomerDetailCard" Style="{StaticResource DetailFieldCard}" Margin="0,0,0,8" Padding="10">
@@ -358,17 +466,19 @@
                                     <Button x:Name="BatchExportOriginalButton" Content="导出原格式" Tag="original" Style="{StaticResource TonalButton}" Click="Export_Click" Visibility="Collapsed" />
                                     <Button x:Name="BatchExportDetailButton" Content="导出完整格式" Tag="detail" Style="{StaticResource TonalButton}" Margin="8,0,0,0" Click="Export_Click" Visibility="Collapsed" />
                                     </WrapPanel>
-                                    <Border x:Name="FuzzyCapsule" Grid.Column="1" Width="180" MinHeight="38" Margin="8,0,8,0" Padding="1" CornerRadius="18" Background="#667085" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Border x:Name="FuzzyCapsule" Grid.Column="1" Width="180" Height="38" Margin="8,0,8,0" Padding="1" CornerRadius="19" ClipToBounds="True" Background="{DynamicResource App.Brush.FuzzyOff}" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="1" /><ColumnDefinition Width="32" /></Grid.ColumnDefinitions>
-                                            <ToggleButton x:Name="FuzzyMatchToggle" MinWidth="132" MinHeight="34" Padding="8,4" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Foreground="White" ToolTip="模糊查找" ToolTipService.Placement="Top" ToolTipService.InitialShowDelay="400" Checked="FuzzyMatchToggle_Changed" Unchecked="FuzzyMatchToggle_Changed">
+                                            <ToggleButton x:Name="FuzzyMatchToggle" MinWidth="132" Padding="8,4" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0" Foreground="White" FocusVisualStyle="{x:Null}" ToolTip="模糊查找" ToolTipService.Placement="Top" ToolTipService.InitialShowDelay="400" Checked="FuzzyMatchToggle_Changed" Unchecked="FuzzyMatchToggle_Changed">
                                                 <ToggleButton.Template>
                                                     <ControlTemplate TargetType="ToggleButton">
-                                                        <Border x:Name="ToggleSurface" Background="Transparent" CornerRadius="16" Padding="{TemplateBinding Padding}">
+                                                        <Border x:Name="ToggleSurface" Background="Transparent" CornerRadius="18" Padding="{TemplateBinding Padding}">
                                                             <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" ContentStringFormat="{TemplateBinding ContentStringFormat}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                                                         </Border>
                                                         <ControlTemplate.Triggers>
-                                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ToggleSurface" Property="Background" Value="#22FFFFFF" /></Trigger>
+                                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ToggleSurface" Property="Background" Value="{DynamicResource App.Brush.FuzzyHover}" /></Trigger>
+                                                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="ToggleSurface" Property="Background" Value="#2AFFFFFF" /></Trigger>
+                                                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
                                                 </ToggleButton.Template>
@@ -376,34 +486,36 @@
                                                     <Grid Width="36" Height="22" Margin="0,0,7,0">
                                                         <Border CornerRadius="11" Background="#55FFFFFF" />
                                                         <Border x:Name="FuzzyThumb" Width="20" Height="20" CornerRadius="10" Background="White" HorizontalAlignment="Left" Margin="1">
-                                                            <TextBlock Text="✓" Foreground="#173B70" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            <TextBlock x:Name="FuzzyThumbInk" Text="✓" Foreground="{DynamicResource App.Brush.FuzzyThumbInk}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                         </Border>
                                                     </Grid>
                                                     <TextBlock Text="模糊查找" VerticalAlignment="Center" />
                                                 </StackPanel>
                                             </ToggleButton>
                                             <Border Grid.Column="1" Width="1" Margin="0,6" Background="#55FFFFFF" />
-                                            <Button x:Name="FuzzyThresholdButton" Grid.Column="2" Content="▾" Background="Transparent" BorderThickness="0" Foreground="White" FontSize="14" ToolTip="设置模糊匹配阈值" ToolTipService.Placement="Top" ToolTipService.InitialShowDelay="400" Click="FuzzyThresholdButton_Click">
+                                            <Button x:Name="FuzzyThresholdButton" Grid.Column="2" Content="▾" Style="{x:Null}" FocusVisualStyle="{x:Null}" Padding="0" Background="Transparent" BorderThickness="0" Foreground="White" FontSize="14" ToolTip="设置模糊匹配阈值" ToolTipService.Placement="Top" ToolTipService.InitialShowDelay="400" Click="FuzzyThresholdButton_Click">
                                                 <Button.Template>
                                                     <ControlTemplate TargetType="Button">
-                                                        <Border x:Name="ArrowSurface" Background="Transparent" CornerRadius="14">
+                                                        <Border x:Name="ArrowSurface" Background="Transparent" CornerRadius="18">
                                                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                         </Border>
                                                         <ControlTemplate.Triggers>
-                                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ArrowSurface" Property="Background" Value="#22FFFFFF" /></Trigger>
+                                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ArrowSurface" Property="Background" Value="{DynamicResource App.Brush.FuzzyHover}" /></Trigger>
+                                                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="ArrowSurface" Property="Background" Value="#2AFFFFFF" /></Trigger>
+                                                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
                                                 </Button.Template>
                                             </Button>
                                             <Popup x:Name="FuzzyThresholdPopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-                                                <Border Background="White" BorderBrush="#D0D5DD" BorderThickness="1" CornerRadius="6" Padding="14" Width="280">
+                                                <Border Background="{DynamicResource App.Brush.Surface}" BorderBrush="{DynamicResource App.Brush.Outline}" BorderThickness="1" CornerRadius="8" Padding="14" Width="280">
                                                     <StackPanel>
                                                         <DockPanel Margin="0,0,0,8">
                                                             <TextBlock Text="模糊匹配阈值" FontWeight="SemiBold" />
-                                                            <TextBlock x:Name="FuzzyThresholdValue" DockPanel.Dock="Right" Text="80%" FontWeight="SemiBold" Foreground="#173B70" />
+                                                            <TextBlock x:Name="FuzzyThresholdValue" DockPanel.Dock="Right" Text="80%" FontWeight="SemiBold" Foreground="{DynamicResource App.Brush.Primary}" />
                                                         </DockPanel>
                                                         <Slider x:Name="FuzzyThresholdSlider" Minimum="0" Maximum="100" Value="80" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="FuzzyThresholdSlider_ValueChanged" />
-                                                        <TextBlock Text="0% 时仅进行精确匹配" FontSize="11" Foreground="#667085" Margin="0,5,0,0" />
+                                                        <TextBlock Text="0% 时仅进行精确匹配" FontSize="11" Foreground="{DynamicResource App.Brush.TextHint}" Margin="0,5,0,0" />
                                                     </StackPanel>
                                                 </Border>
                                             </Popup>
@@ -441,20 +553,24 @@
                                 <DockPanel Grid.Row="2" Margin="0,8,0,0" LastChildFill="False"><Button Content="上一页" Style="{StaticResource CompactPageButton}" Click="NumberPrevious_Click"/><TextBlock x:Name="NumberPageInfo" VerticalAlignment="Center" Margin="8,0"/><TextBlock Text="每页" VerticalAlignment="Center"/><ComboBox x:Name="NumberPageSize" Width="84" Style="{StaticResource CompactPicker}" Margin="6,0" SelectionChanged="NumberPageSize_SelectionChanged"><ComboBoxItem Content="20"/><ComboBoxItem Content="50"/><ComboBoxItem Content="100"/><ComboBoxItem Content="200"/><ComboBoxItem Content="全部"/></ComboBox><Button Content="下一页" Style="{StaticResource CompactPageButton}" Margin="8,0,0,0" Click="NumberNext_Click"/></DockPanel>
                             </Grid>
                             <Grid x:Name="DictionaryPanel" Visibility="Collapsed">
-                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="160" /></Grid.RowDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                                 <StackPanel x:Name="DictionaryHeader" Grid.Row="0" Margin="4,4,4,12">
-                                    <TextBlock Text="分类档案" FontSize="18" FontWeight="SemiBold" />
+                                    <TextBlock Text="分类档案" FontSize="{DynamicResource App.Font.H1}" FontWeight="SemiBold" />
                                     <WrapPanel x:Name="DictionaryToolbar" Margin="0,10,0,8">
-                                        <ComboBox x:Name="DictionaryKind" Width="200" Height="44" MinHeight="44" Margin="0,0,8,0" Style="{StaticResource CompactPicker}" />
-                                        <TextBox x:Name="DictionaryName" Width="220" Margin="0,0,8,0" />
+                                        <ComboBox x:Name="DictionaryKind" Width="200" Margin="0,0,8,0" Style="{StaticResource FilterPicker}" />
+                                        <TextBox x:Name="DictionaryName" Width="220" materialDesign:HintAssist.Hint="选项名称" Margin="0,0,8,0" />
                                         <Button Content="新增选项" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Click="AddDictionary_Click" />
                                         <Button Content="刷新" Style="{StaticResource TonalButton}" Margin="0" Click="LoadDictionary_Click" />
                                     </WrapPanel>
                                 </StackPanel>
                                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                    <StackPanel x:Name="DictionaryDynamicContent" />
+                                    <StackPanel>
+                                        <StackPanel x:Name="DictionaryDynamicContent" />
+                                        <Border Style="{StaticResource FieldCard}" Padding="8" Margin="0,0,0,10">
+                                            <DataGrid x:Name="DictionaryGrid" MaxHeight="240" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" />
+                                        </Border>
+                                    </StackPanel>
                                 </ScrollViewer>
-                                <DataGrid x:Name="DictionaryGrid" Grid.Row="2" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" />
                             </Grid>
                             <Grid x:Name="UsersPanel" Visibility="Collapsed">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -483,15 +599,22 @@
                             <Grid x:Name="PermissionsPanel" Visibility="Collapsed">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0" Margin="4,4,4,12">
-                                    <TextBlock Text="权限管理" FontSize="18" FontWeight="SemiBold" />
+                                    <TextBlock Text="权限管理" FontSize="{DynamicResource App.Font.H1}" FontWeight="SemiBold" />
                                     <WrapPanel Margin="0,12,0,0">
-                                        <ComboBox x:Name="PermissionModePicker" Width="150" Style="{StaticResource CompactPicker}" SelectedIndex="0" SelectionChanged="PermissionMode_SelectionChanged"><ComboBoxItem Content="角色权限" /><ComboBoxItem Content="用户个人权限" /></ComboBox>
-                                        <ComboBox x:Name="PermissionRolePicker" Width="220" Style="{StaticResource CompactPicker}" Margin="8,0,8,0" DisplayMemberPath="Name" SelectionChanged="PermissionRole_SelectionChanged" />
-                                        <ComboBox x:Name="PermissionUserPicker" Width="240" Style="{StaticResource CompactPicker}" Margin="8,0,8,0" DisplayMemberPath="Username" SelectionChanged="PermissionUser_SelectionChanged" Visibility="Collapsed" />
+                                        <ComboBox x:Name="PermissionModePicker" Width="150" Style="{StaticResource FilterPicker}" SelectedIndex="0" SelectionChanged="PermissionMode_SelectionChanged"><ComboBoxItem Content="角色权限" /><ComboBoxItem Content="用户个人权限" /></ComboBox>
+                                        <ComboBox x:Name="PermissionRolePicker" Width="220" Style="{StaticResource FilterPicker}" Margin="8,0,8,0" DisplayMemberPath="Name" SelectionChanged="PermissionRole_SelectionChanged" />
+                                        <ComboBox x:Name="PermissionUserPicker" Width="240" Style="{StaticResource FilterPicker}" Margin="8,0,8,0" DisplayMemberPath="Username" SelectionChanged="PermissionUser_SelectionChanged" Visibility="Collapsed" />
                                     </WrapPanel>
                                 </StackPanel>
-                                <TreeView x:Name="PermissionTree" Grid.Row="1" />
-                                <Button x:Name="SavePermissionsButton" Grid.Row="2" Content="保存所选角色权限" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="SavePermissions_Click" />
+                                <Border Grid.Row="1" Style="{StaticResource FieldCard}" Padding="8" Margin="0,0,0,8">
+                                    <TreeView x:Name="PermissionTree" ItemContainerStyle="{StaticResource AppTreeViewItem}" BorderThickness="0" Background="Transparent" />
+                                </Border>
+                                <Border Grid.Row="2" Margin="0,12,0,0" Padding="12,0,0,0" BorderBrush="{DynamicResource App.Brush.OutlineVariant}" BorderThickness="0,1,0,0">
+                                    <DockPanel>
+                                        <TextBlock Text="权限变更即时生效，请确认后保存" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource App.Brush.TextHint}" />
+                                        <Button x:Name="SavePermissionsButton" Content="保存所选角色权限" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" MinWidth="140" Click="SavePermissions_Click" />
+                                    </DockPanel>
+                                </Border>
                             </Grid>
                             <Grid x:Name="RolesPanel" Visibility="Collapsed">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
@@ -500,32 +623,37 @@
                                     <WrapPanel Margin="0,12,0,0"><TextBox x:Name="RoleNameInput" Width="240" ToolTip="角色名称" /><Button Content="创建角色" Style="{StaticResource PrimaryButton}" Margin="8,0" Click="CreateRole_Click" /><Button Content="刷新" Style="{StaticResource TonalButton}" Click="LoadRoles_Click" /></WrapPanel>
                                 </StackPanel>
                                 <DataGrid x:Name="RolesGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionChanged="RolesGrid_SelectionChanged">
-                                    <DataGrid.Columns><DataGridTextColumn Header="角色名称" Binding="{Binding Name}" Width="2*" /><DataGridTextColumn Header="类型" Binding="{Binding TypeDisplay}" Width="*" /></DataGrid.Columns>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="角色名称" Binding="{Binding Name}" Width="2*" MinWidth="140" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}" />
+                                        <DataGridTemplateColumn Header="类型" Width="*" MinWidth="120" HeaderStyle="{StaticResource GridColumnHeader}" CellTemplate="{StaticResource RoleTypeBadge}" />
+                                    </DataGrid.Columns>
                                 </DataGrid>
                                 <WrapPanel Grid.Row="2" Margin="0,10,0,0"><TextBox x:Name="EditRoleName" Width="240" ToolTip="修改角色名称" /><Button Content="保存名称" Style="{StaticResource PrimaryButton}" Margin="8,0" Click="SaveRole_Click" /><Button Content="删除角色" Style="{StaticResource DangerButton}" Click="DeleteRole_Click" /></WrapPanel>
                             </Grid>
                             <Grid x:Name="OperationLogsPanel" Visibility="Collapsed">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0" Margin="4,4,4,12">
-                                    <TextBlock Text="操作日志" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                                    <WrapPanel VerticalAlignment="Center">
-                                        <DatePicker x:Name="OperationLogFrom" Width="150" Margin="0,0,8,0"/>
-                                        <DatePicker x:Name="OperationLogTo" Width="150" Margin="0,0,8,0"/>
-                                        <TextBox x:Name="OperationLogUsername" Width="150" ToolTip="操作者编码或显示名称" Margin="0,0,8,0"/>
-                                        <ComboBox x:Name="OperationLogModule" Width="150" Style="{StaticResource CompactPicker}" Margin="0,0,8,0"><ComboBoxItem Content="全部模块"/><ComboBoxItem Content="认证"/><ComboBoxItem Content="产品资料"/><ComboBoxItem Content="开发资料"/><ComboBoxItem Content="用户管理"/><ComboBoxItem Content="批量查询"/><ComboBoxItem Content="取号器"/><ComboBoxItem Content="系统设置"/></ComboBox>
-                                        <ComboBox x:Name="OperationLogAction" Width="120" Style="{StaticResource CompactPicker}" Margin="0,0,8,0"><ComboBoxItem Content="全部动作"/><ComboBoxItem Content="登录"/><ComboBoxItem Content="新增"/><ComboBoxItem Content="修改"/><ComboBoxItem Content="删除"/><ComboBoxItem Content="密码修改"/><ComboBoxItem Content="密码重置"/></ComboBox>
-                                        <Button Content="查询" Style="{StaticResource PrimaryButton}" Click="SearchOperationLogs_Click"/>
-                                    </WrapPanel>
+                                    <TextBlock Text="操作日志" FontSize="{DynamicResource App.Font.H1}" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                    <Border Style="{StaticResource FieldCard}" Padding="12" Margin="0">
+                                        <WrapPanel VerticalAlignment="Center">
+                                            <DatePicker x:Name="OperationLogFrom" Width="150" Style="{StaticResource FilterDatePicker}" materialDesign:HintAssist.Hint="开始日期" Margin="0,0,8,0"/>
+                                            <DatePicker x:Name="OperationLogTo" Width="150" Style="{StaticResource FilterDatePicker}" materialDesign:HintAssist.Hint="结束日期" Margin="0,0,8,0"/>
+                                            <TextBox x:Name="OperationLogUsername" Width="150" materialDesign:HintAssist.Hint="操作者编码或显示名称" Margin="0,0,8,0"/>
+                                            <ComboBox x:Name="OperationLogModule" Width="150" Style="{StaticResource FilterPicker}" Margin="0,0,8,0"><ComboBoxItem Content="全部模块"/><ComboBoxItem Content="认证"/><ComboBoxItem Content="产品资料"/><ComboBoxItem Content="开发资料"/><ComboBoxItem Content="用户管理"/><ComboBoxItem Content="批量查询"/><ComboBoxItem Content="取号器"/><ComboBoxItem Content="系统设置"/></ComboBox>
+                                            <ComboBox x:Name="OperationLogAction" Width="120" Style="{StaticResource FilterPicker}" Margin="0,0,8,0"><ComboBoxItem Content="全部动作"/><ComboBoxItem Content="登录"/><ComboBoxItem Content="新增"/><ComboBoxItem Content="修改"/><ComboBoxItem Content="删除"/><ComboBoxItem Content="密码修改"/><ComboBoxItem Content="密码重置"/></ComboBox>
+                                            <Button Content="查询" Style="{StaticResource PrimaryButton}" Click="SearchOperationLogs_Click"/>
+                                        </WrapPanel>
+                                    </Border>
                                 </StackPanel>
                                 <DataGrid x:Name="OperationLogsGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionChanged="OperationLogsGrid_SelectionChanged">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="时间" Binding="{Binding LocalTime}" Width="160"/>
-                                        <DataGridTextColumn Header="操作者" Binding="{Binding DisplayUser}" Width="150"/>
-                                        <DataGridTextColumn Header="IP" Binding="{Binding IpAddress}" Width="130"/>
-                                        <DataGridTextColumn Header="模块" Binding="{Binding Module}" Width="100"/>
-                                        <DataGridTextColumn Header="动作" Binding="{Binding ActionType}" Width="90"/>
-                                        <DataGridTextColumn Header="对象" Binding="{Binding DisplayObject}" Width="220"/>
-                                        <DataGridTextColumn Header="摘要" Binding="{Binding Summary}" Width="*"/>
+                                        <DataGridTextColumn Header="操作日期" Binding="{Binding LocalTime}" Width="180" MinWidth="180" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellCode}"/>
+                                        <DataGridTextColumn Header="操作者" Binding="{Binding DisplayUser}" Width="150" MinWidth="120" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
+                                        <DataGridTextColumn Header="IP" Binding="{Binding IpAddress}" Width="130" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellCode}"/>
+                                        <DataGridTextColumn Header="模块" Binding="{Binding Module}" Width="100" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
+                                        <DataGridTextColumn Header="动作" Binding="{Binding ActionType}" Width="90" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
+                                        <DataGridTextColumn Header="对象" Binding="{Binding DisplayObject}" Width="220" MinWidth="140" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
+                                        <DataGridTextColumn Header="摘要" Binding="{Binding Summary}" Width="*" MinWidth="180" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
                                 <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,8,0,8">
@@ -533,7 +661,7 @@
                                     <TextBlock x:Name="OperationLogsPageInfo" VerticalAlignment="Center" Margin="10,0"/>
                                     <Button Content="下一页" Style="{StaticResource CompactPageButton}" Click="OperationLogsNext_Click"/>
                                 </DockPanel>
-                                <Grid Grid.Row="3" MinHeight="150" MaxHeight="240">
+                                <Grid x:Name="OperationLogDiffPanel" Grid.Row="3" Visibility="Collapsed" MaxHeight="240">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,8,0"><TextBlock Text="变更前" FontWeight="SemiBold" Margin="0,0,0,5"/><TextBox x:Name="OperationLogBefore" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></StackPanel>
                                     <StackPanel Grid.Column="1" Margin="8,0,0,0"><TextBlock Text="变更后" FontWeight="SemiBold" Margin="0,0,0,5"/><TextBox x:Name="OperationLogAfter" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></StackPanel>
@@ -541,6 +669,11 @@
                             </Grid>
                         </Grid>
                     </Grid>
+
+                    <!-- Toast 反馈宿主：右下角，无背景不拦截点击 -->
+                    <StackPanel x:Name="ToastHost" Panel.ZIndex="100"
+                                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                Margin="0,0,8,8" MaxWidth="480" />
                 </Grid>
             </Grid>
         </Grid>

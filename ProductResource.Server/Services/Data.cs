@@ -324,8 +324,8 @@ UPDATE p SET CreatedByUsername=u.DisplayName FROM dbo.Products p JOIN dbo.Users 
 UPDATE p SET UpdatedByUsername=u.DisplayName FROM dbo.Products p JOIN dbo.Users u ON p.UpdatedByUsername=u.Username;
 UPDATE dbo.Users SET IsAdministrator=1 WHERE Role=N'Admin';
 -- EnsureCreated 生成的 Roles 表可能没有 SQL 默认时间值，因此初始化角色时显式写入 UTC 时间。
-IF NOT EXISTS(SELECT 1 FROM dbo.Roles WHERE Name=N'管理员') INSERT dbo.Roles(Name,PermissionsJson,IsSystemRole,CreatedAtUtc) VALUES(N'管理员',N'[""productSearch.view"",""productArchive.view"",""productArchive.create"",""productArchive.edit"",""productArchive.delete"",""categoryArchive.view"",""categoryArchive.create"",""categoryArchive.edit"",""categoryArchive.delete""]',1,SYSUTCDATETIME());
-IF NOT EXISTS(SELECT 1 FROM dbo.Roles WHERE Name=N'普通员工') INSERT dbo.Roles(Name,PermissionsJson,IsSystemRole,CreatedAtUtc) VALUES(N'普通员工',N'[""productSearch.view"",""productArchive.view"",""categoryArchive.view"",""numbering.view"",""numbering.create""]',1,SYSUTCDATETIME());
+IF NOT EXISTS(SELECT 1 FROM dbo.Roles WHERE Name=N'管理员') INSERT dbo.Roles(Name,PermissionsJson,IsSystemRole,CreatedAtUtc) VALUES(N'管理员',N'[""dashboard.view"",""productSearch.view"",""productArchive.view"",""productArchive.create"",""productArchive.edit"",""productArchive.delete"",""categoryArchive.view"",""categoryArchive.create"",""categoryArchive.edit"",""categoryArchive.delete""]',1,SYSUTCDATETIME());
+IF NOT EXISTS(SELECT 1 FROM dbo.Roles WHERE Name=N'普通员工') INSERT dbo.Roles(Name,PermissionsJson,IsSystemRole,CreatedAtUtc) VALUES(N'普通员工',N'[""dashboard.view"",""productSearch.view"",""productArchive.view"",""categoryArchive.view"",""numbering.view"",""numbering.create""]',1,SYSUTCDATETIME());
 UPDATE r SET PermissionsJson=JSON_MODIFY(r.PermissionsJson,'append $',N'batchQuery.view') FROM dbo.Roles r WHERE r.Name=N'管理员' AND NOT EXISTS(SELECT 1 FROM OPENJSON(r.PermissionsJson) WHERE [value]=N'batchQuery.view');
 UPDATE r SET PermissionsJson=JSON_MODIFY(r.PermissionsJson,'append $',N'batchQuery.export') FROM dbo.Roles r WHERE r.Name=N'管理员' AND NOT EXISTS(SELECT 1 FROM OPENJSON(r.PermissionsJson) WHERE [value]=N'batchQuery.export');
 UPDATE r SET PermissionsJson=JSON_MODIFY(r.PermissionsJson,'append $',N'batchQuery.configureExport') FROM dbo.Roles r WHERE r.Name=N'管理员' AND NOT EXISTS(SELECT 1 FROM OPENJSON(r.PermissionsJson) WHERE [value]=N'batchQuery.configureExport');
@@ -334,6 +334,7 @@ UPDATE r SET PermissionsJson=JSON_MODIFY(r.PermissionsJson,'append $',N'productA
 UPDATE r SET PermissionsJson=JSON_MODIFY(r.PermissionsJson,'append $',N'categoryArchive.view') FROM dbo.Roles r WHERE r.Name=N'普通员工' AND NOT EXISTS(SELECT 1 FROM OPENJSON(r.PermissionsJson) WHERE [value]=N'categoryArchive.view');
 UPDATE r SET PermissionsJson=JSON_MODIFY(r.PermissionsJson,'append $',N'numbering.view') FROM dbo.Roles r WHERE r.Name=N'普通员工' AND NOT EXISTS(SELECT 1 FROM OPENJSON(r.PermissionsJson) WHERE [value]=N'numbering.view');
 UPDATE r SET PermissionsJson=JSON_MODIFY(r.PermissionsJson,'append $',N'numbering.create') FROM dbo.Roles r WHERE r.Name=N'普通员工' AND NOT EXISTS(SELECT 1 FROM OPENJSON(r.PermissionsJson) WHERE [value]=N'numbering.create');
+UPDATE r SET PermissionsJson=JSON_MODIFY(r.PermissionsJson,'append $',N'dashboard.view') FROM dbo.Roles r WHERE r.Name IN (N'管理员',N'普通员工') AND NOT EXISTS(SELECT 1 FROM OPENJSON(r.PermissionsJson) WHERE [value]=N'dashboard.view');
 UPDATE u SET RoleId=r.Id FROM dbo.Users u JOIN dbo.Roles r ON r.Name=CASE u.Role WHEN N'Admin' THEN N'管理员' WHEN N'Employee' THEN N'普通员工' ELSE u.Role END WHERE u.RoleId IS NULL;
 UPDATE u SET Role=r.Name FROM dbo.Users u JOIN dbo.Roles r ON r.Id=u.RoleId WHERE u.Role<>r.Name;");
   // 清理已确认移除的固定分类数据，保留空表和可空列兼容旧客户端。

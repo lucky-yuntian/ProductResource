@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -27,9 +28,64 @@
             <SolidColorBrush x:Key="App.Brush.NavigationActive" Color="#B9D4FF" />
             <SolidColorBrush x:Key="App.Brush.OnNavigationActive" Color="#111820" />
             <SolidColorBrush x:Key="App.Brush.OnNavigation" Color="#F4F8FF" />
-            <SolidColorBrush x:Key="App.Brush.NavigationMuted" Color="#B6C8E0" />
+            <SolidColorBrush x:Key="App.Brush.NavigationMuted" Color="#D6E4F7" />
             <SolidColorBrush x:Key="App.Brush.Error" Color="#B3261E" />
             <SolidColorBrush x:Key="App.Brush.OnError" Color="#FFFFFF" />
+
+            <!-- Blue 色阶（保留 #185ABC = Blue500 品牌核心） -->
+            <SolidColorBrush x:Key="App.Brush.Blue50" Color="#EAF1FB" />
+            <SolidColorBrush x:Key="App.Brush.Blue100" Color="#BBD3F5" />
+            <SolidColorBrush x:Key="App.Brush.Blue300" Color="#6E9FEA" />
+            <SolidColorBrush x:Key="App.Brush.Blue500" Color="#185ABC" />
+            <SolidColorBrush x:Key="App.Brush.Blue700" Color="#123F85" />
+            <SolidColorBrush x:Key="App.Brush.Blue900" Color="#0B2A5B" />
+
+            <!-- 语义色（状态反馈专用） -->
+            <SolidColorBrush x:Key="App.Brush.Success" Color="#2E7D5B" />
+            <SolidColorBrush x:Key="App.Brush.OnSuccess" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="App.Brush.Warning" Color="#B26A00" />
+            <SolidColorBrush x:Key="App.Brush.OnWarning" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="App.Brush.Info" Color="#185ABC" />
+            <!-- OE 高亮：低饱和琥珀，替代纯黄 #FFFFF2CC -->
+            <SolidColorBrush x:Key="App.Brush.OeText" Color="#8A6D3B" />
+            <SolidColorBrush x:Key="App.Brush.OeSurface" Color="#FBF6EA" />
+            <SolidColorBrush x:Key="App.Brush.OeBorder" Color="#E7D9B4" />
+            <!-- 提示文字 -->
+            <SolidColorBrush x:Key="App.Brush.TextHint" Color="#7C8CA0" />
+            <!-- 模糊查找胶囊：开启/关闭底色与 hover 提亮（白字对比度 ≥4.5:1） -->
+            <SolidColorBrush x:Key="App.Brush.FuzzyOn" Color="#173B70" />
+            <SolidColorBrush x:Key="App.Brush.FuzzyOff" Color="#546074" />
+            <SolidColorBrush x:Key="App.Brush.FuzzyHover" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="App.Brush.FuzzyThumbInk" Color="#173B70" />
+
+            <!-- 字阶 / 间距 / 圆角 token -->
+            <sys:Double x:Key="App.Font.H1">20</sys:Double>
+            <sys:Double x:Key="App.Font.H2">16</sys:Double>
+            <sys:Double x:Key="App.Font.H3">14</sys:Double>
+            <sys:Double x:Key="App.Font.B1">14</sys:Double>
+            <sys:Double x:Key="App.Font.B2">12</sys:Double>
+            <sys:Double x:Key="App.Space.1">4</sys:Double>
+            <sys:Double x:Key="App.Space.2">8</sys:Double>
+            <sys:Double x:Key="App.Space.3">12</sys:Double>
+            <sys:Double x:Key="App.Space.4">16</sys:Double>
+            <sys:Double x:Key="App.Space.6">24</sys:Double>
+            <sys:Double x:Key="App.Space.8">32</sys:Double>
+            <CornerRadius x:Key="App.Radius.Control">6</CornerRadius>
+            <CornerRadius x:Key="App.Radius.Card">8</CornerRadius>
+            <CornerRadius x:Key="App.Radius.Panel">12</CornerRadius>
+            <CornerRadius x:Key="App.Radius.Popover">16</CornerRadius>
+
+            <!-- 统一焦点环：2px 主色虚线，替换 x:Null -->
+            <Style x:Key="App.FocusVisual">
+                <Setter Property="Control.Template">
+                    <Setter.Value>
+                        <ControlTemplate>
+                            <Rectangle Margin="-3" SnapsToDevicePixels="True" RadiusX="4" RadiusY="4"
+                                       Stroke="{DynamicResource App.Brush.Primary}" StrokeThickness="2" StrokeDashArray="1 1" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
 
             <Style TargetType="Window">
                 <Setter Property="FontFamily" Value="Segoe UI" />
@@ -50,14 +106,14 @@
                 <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource App.Brush.Outline}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="materialDesign:ButtonAssist.CornerRadius" Value="12" />
+                <Setter Property="materialDesign:ButtonAssist.CornerRadius" Value="6" />
                 <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
                                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="12" SnapsToDevicePixels="True">
+                                    CornerRadius="6" SnapsToDevicePixels="True">
                                 <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                   Margin="{TemplateBinding Padding}" RecognizesAccessKey="True" />
@@ -116,7 +172,7 @@
                 <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
                 <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
-                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="10" />
+                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="6" />
             </Style>
             <Style TargetType="PasswordBox" BasedOn="{StaticResource MaterialDesignOutlinedPasswordBox}">
                 <Setter Property="MinHeight" Value="44" />
@@ -124,15 +180,193 @@
                 <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
                 <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
-                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="10" />
+                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="6" />
             </Style>
             <Style TargetType="ComboBox" BasedOn="{StaticResource MaterialDesignOutlinedComboBox}">
                 <Setter Property="MinHeight" Value="44" />
                 <Setter Property="Padding" Value="12,7" />
                 <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
                 <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
-                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="10" />
+                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="6" />
             </Style>
+
+            <!-- 筛选区统一控件：与全局输入控件同为 44px 基线，不改变分页 CompactPicker 的紧凑尺寸 -->
+            <Style x:Key="FilterDatePicker" TargetType="DatePicker" BasedOn="{StaticResource MaterialDesignOutlinedDatePicker}">
+                <Setter Property="MinHeight" Value="44" />
+                <Setter Property="Height" Value="44" />
+                <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
+                <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="6" />
+            </Style>
+            <Style x:Key="FilterPicker" TargetType="ComboBox" BasedOn="{StaticResource MaterialDesignOutlinedComboBox}">
+                <Setter Property="MinHeight" Value="44" />
+                <Setter Property="Height" Value="44" />
+                <Setter Property="Padding" Value="12,7" />
+                <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
+                <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
+                <Setter Property="MaxDropDownHeight" Value="280" />
+                <Setter Property="materialDesign:TextFieldAssist.TextFieldCornerRadius" Value="6" />
+                <Setter Property="ItemContainerStyle">
+                    <Setter.Value>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="MinHeight" Value="36" />
+                            <Setter Property="Padding" Value="12,7" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
+                            <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ComboBoxItem">
+                                        <Border x:Name="ItemSurface" Background="{TemplateBinding Background}"
+                                                Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                              VerticalAlignment="Center" RecognizesAccessKey="True" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsHighlighted" Value="True">
+                                                <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource App.Brush.SurfaceVariant}" />
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource App.Brush.Selection}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- 树节点：替换 Material 默认深灰高亮，统一为设计令牌色 -->
+            <Style x:Key="AppTreeViewExpander" TargetType="ToggleButton">
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="Width" Value="16" />
+                <Setter Property="Height" Value="16" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border Background="Transparent">
+                                <Path x:Name="Arrow" Data="M 1,1.5 L 4.5,5 L 8,1.5" Stroke="{DynamicResource App.Brush.TextSecondary}"
+                                      StrokeThickness="1.5" RenderTransformOrigin="0.5,0.5" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Arrow" Property="RenderTransform">
+                                        <Setter.Value><RotateTransform Angle="90" /></Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="AppTreeViewItem" TargetType="TreeViewItem">
+                <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Padding" Value="4,2" />
+                <Setter Property="Margin" Value="0,1" />
+                <Setter Property="FocusVisualStyle" Value="{StaticResource App.FocusVisual}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TreeViewItem">
+                            <StackPanel>
+                                <Border x:Name="ItemSurface" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                        SnapsToDevicePixels="True" CornerRadius="4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ToggleButton x:Name="Expander" Style="{StaticResource AppTreeViewExpander}" ClickMode="Press"
+                                                      IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}" />
+                                        <Border Grid.Column="1" Width="6" />
+                                        <ContentPresenter x:Name="PART_Header" Grid.Column="2" ContentSource="Header"
+                                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                                <ItemsPresenter x:Name="ItemsHost" Margin="16,0,0,0" Visibility="Collapsed" />
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="HasItems" Value="False">
+                                    <Setter TargetName="Expander" Property="Visibility" Value="Hidden" />
+                                </Trigger>
+                                <Trigger Property="IsExpanded" Value="True">
+                                    <Setter TargetName="ItemsHost" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True" SourceName="ItemSurface">
+                                    <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource App.Brush.SurfaceVariant}" />
+                                </Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource App.Brush.Selection}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Foreground" Value="{DynamicResource App.Brush.TextHint}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- 右键菜单：与页面卡片同一套弹层语言 -->
+            <Style x:Key="AppContextMenu" TargetType="ContextMenu">
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ContextMenu">
+                            <Border Background="{DynamicResource App.Brush.Surface}" BorderBrush="{DynamicResource App.Brush.OutlineVariant}"
+                                    BorderThickness="1" CornerRadius="{DynamicResource App.Radius.Popover}" Padding="8" SnapsToDevicePixels="True">
+                                <ItemsPresenter />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="AppMenuItem" TargetType="MenuItem">
+                <Setter Property="OverridesDefaultStyle" Value="True" />
+                <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
+                <Setter Property="MinHeight" Value="36" />
+                <Setter Property="Padding" Value="10,6" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="MenuItem">
+                            <Border x:Name="ItemSurface" Background="Transparent" Padding="{TemplateBinding Padding}"
+                                    CornerRadius="6" SnapsToDevicePixels="True">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter x:Name="IconPresenter" ContentSource="Icon" Width="16" Height="16"
+                                                      Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
+                                                      VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="Icon" Value="{x:Null}">
+                                    <Setter TargetName="IconPresenter" Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource App.Brush.SurfaceVariant}" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="ItemSurface" Property="Background" Value="{DynamicResource App.Brush.Selection}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.5" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <Style TargetType="CheckBox" BasedOn="{StaticResource MaterialDesignCheckBox}">
                 <Setter Property="MinHeight" Value="40" />
                 <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
@@ -258,7 +492,7 @@
                 <Setter Property="Padding" Value="0" />
                 <Setter Property="Margin" Value="0" />
                 <Setter Property="Foreground" Value="{DynamicResource App.Brush.Text}" />
-                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="FocusVisualStyle" Value="{StaticResource App.FocusVisual}" />
             </Style>
             <Style x:Key="ChromeCloseButton" TargetType="Button" BasedOn="{StaticResource ChromeButton}">
                 <Style.Triggers>
@@ -273,7 +507,7 @@
                 <Setter Property="Background" Value="{DynamicResource App.Brush.Surface}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource App.Brush.OutlineVariant}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="CornerRadius" Value="8" />
                 <Setter Property="Padding" Value="12" />
                 <Setter Property="Margin" Value="0,0,10,10" />
                 <Setter Property="MinHeight" Value="64" />
@@ -281,6 +515,54 @@
             <Style x:Key="DetailFieldCard" TargetType="Border" BasedOn="{StaticResource FieldCard}">
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
             </Style>
+
+            <!-- 数据表格统一规范：单元格垂直居中、超长省略并悬浮显示全文 -->
+            <Style x:Key="GridCellText" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                <Setter Property="ToolTip" Value="{Binding RelativeSource={RelativeSource Self}, Path=Text}" />
+            </Style>
+            <Style x:Key="GridCellCode" TargetType="TextBlock" BasedOn="{StaticResource GridCellText}">
+                <Setter Property="FontFamily" Value="Consolas, Lucida Console" />
+            </Style>
+            <Style x:Key="GridColumnHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource MaterialDesignDataGridColumnHeader}">
+                <Setter Property="Foreground" Value="{DynamicResource App.Brush.TextSecondary}" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Style>
+            <!-- 状态徽章：色点 + 文字，随主题与数据状态切换 -->
+            <DataTemplate x:Key="ActiveStatusBadge">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" Fill="{DynamicResource App.Brush.TextHint}">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusDisplay}" Value="启用">
+                                        <Setter Property="Fill" Value="{DynamicResource App.Brush.Success}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{Binding StatusDisplay}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DataTemplate>
+            <DataTemplate x:Key="RoleTypeBadge">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" Fill="{DynamicResource App.Brush.Primary}">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSystemRole}" Value="True">
+                                        <Setter Property="Fill" Value="{DynamicResource App.Brush.Warning}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{Binding TypeDisplay}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

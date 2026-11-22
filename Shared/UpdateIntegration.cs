@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
-using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using ProductResource.Contracts;
 
 namespace ProductResource.Updates;
@@ -34,17 +34,17 @@ public static class UpdateIntegration
             var manifest = await protocol.CheckAsync(appId, currentVersion);
             if (manifest is null && manual)
             {
-                if (MessageBox.Show(owner, "当前无可用正式版更新，是否检查测试版？", "检查更新", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                if (ShowPrompt(owner, "检查测试版", "当前无可用正式版更新，是否检查测试版？", "检查测试版", "取消"))
                     manifest = await protocol.CheckAsync(appId, currentVersion, "test");
                 else return;
             }
-            if (manifest is null) { if (manual) MessageBox.Show(owner, "当前无可用更新。", "检查更新"); return; }
+            if (manifest is null) { if (manual) ShowNotice(owner, "检查更新", "当前无可用更新。"); return; }
             var prompt = $"发现版本 {manifest.Version}（当前 {currentVersion}）\n{manifest.ReleaseNotes}\n\n下载完成并校验后将退出本程序，启动安装程序。";
-            if (manifest.Mandatory) MessageBox.Show(owner, prompt + "\n此更新为必需更新。", "程序更新", MessageBoxButton.OK, MessageBoxImage.Warning);
-            else if (MessageBox.Show(owner, prompt + "是否继续？", "程序更新", MessageBoxButton.YesNo, MessageBoxImage.Information) != MessageBoxResult.Yes) return;
+            if (manifest.Mandatory) ShowNotice(owner, "必须更新", prompt + "\n此更新为必需更新。");
+            else if (!ShowPrompt(owner, "发现新版本", prompt + "\n是否继续？", "立即更新", "稍后提醒")) return;
 
             var status = new TextBlock { Text = "正在下载更新包…", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(24) };
-            progress = new Window { Owner = owner, Title = "程序更新", Width = 420, Height = 150, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = status };
+            progress = CreateUpdateWindow(owner, "程序更新", status, 440, 170);
             using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(15));
             progress.Closing += (_, args) =>
             {
@@ -77,26 +77,25 @@ public static class UpdateIntegration
                 var publicKey = await Http.GetStringAsync(UpdateProtocol.Address + "/api/v1/signing-key", cancellation.Token);
                 await UpdateProtocol.VerifyAsync(package, manifest, publicKey);
                 cancellation.Token.ThrowIfCancellationRequested();
-                // 将更新执行器及运行依赖复制到临时目录，安装时不占用原程序文件。
-                var runner = Path.Combine(work, "runner");
-                CopyRuntime(AppContext.BaseDirectory, runner);
-                var task = new InstallTask(package, AppContext.BaseDirectory, Environment.ProcessId, manifest, publicKey);
-                var taskPath = Path.Combine(work, "task.json");
-                await File.WriteAllTextAsync(taskPath, JsonSerializer.Serialize(task), Encoding.UTF8, cancellation.Token);
-                var exeName = Assembly.GetEntryAssembly()!.GetName().Name + ".exe";
-                var start = new ProcessStartInfo(Path.Combine(runner, exeName)) { UseShellExecute = false, WorkingDirectory = runner };
-                start.ArgumentList.Add(ApplyArgument); start.ArgumentList.Add(taskPath);
-                if (Process.Start(start) is null) throw new InvalidOperationException("无法启动更新执行器");
+                var installDirectory = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+                var start = new ProcessStartInfo(package)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = work,
+                    Arguments = $"/DIR=\"{installDirectory}\""
+                };
+                _ = Process.Start(start) ?? throw new InvalidOperationException("Windows 未能启动更新安装程序");
             }
             catch { try { File.Delete(package); } catch { } throw; }
             progress.Close(); progress = null;
+            await Task.Delay(700);
             Application.Current.Shutdown();
         }
-        catch (OperationCanceledException) { if (manual) MessageBox.Show(owner, "更新已取消或连接超时，可再次检查更新。", "程序更新"); }
+        catch (OperationCanceledException) { if (manual) ShowNotice(owner, "程序更新", "更新已取消或连接超时，可再次检查更新。"); }
         catch (Exception ex)
         {
             // 自动检查失败只写日志，不打断登录和服务启动。
-            if (manual || progress is not null) MessageBox.Show(owner, "更新失败：" + ex.Message, "程序更新", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (manual || progress is not null) ShowNotice(owner, "更新失败", ex.Message);
             Trace.WriteLine("更新失败：" + ex);
         }
         finally { progress?.Close(); _busy = false; }
@@ -106,8 +105,8 @@ public static class UpdateIntegration
     {
         if (args.Length != 2 || args[0] != ApplyArgument) return false;
         app.StartupUri = null;
-        var text = new TextBlock { Text = "正在等待原程序退出…", Margin = new Thickness(24), TextWrapping = TextWrapping.Wrap };
-        var window = new Window { Title = "产品资源管理更新", Width = 520, Height = 200, Content = text, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+        var text = new TextBlock { Text = "正在等待原程序退出…", TextWrapping = TextWrapping.Wrap, Foreground = Brush("#18283D"), FontSize = 14 };
+        var window = CreateUpdateWindow(null, "正在准备安装", text, 480, 190);
         window.Loaded += async (_, _) =>
         {
             try
@@ -116,23 +115,110 @@ public static class UpdateIntegration
                 await UpdateProtocol.VerifyAsync(task.Package, task.Manifest, task.PublicKey);
                 try { using var parent = Process.GetProcessById(task.ParentProcessId); using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45)); await parent.WaitForExitAsync(timeout.Token); }
                 catch (ArgumentException) { /* 原进程已退出。 */ }
-                var start = new ProcessStartInfo(task.Package) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(task.Package) };
-                start.ArgumentList.Add("/DIR=" + task.InstallDirectory.TrimEnd(Path.DirectorySeparatorChar));
-                if (Process.Start(start) is null) throw new InvalidOperationException("安装程序未能启动");
+                var installDirectory = Path.TrimEndingDirectorySeparator(task.InstallDirectory);
+                // 由安装包自身触发 UAC，安装目录以带引号的命令行参数传递。
+                var start = new ProcessStartInfo(task.Package)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = Path.GetDirectoryName(task.Package),
+                    Arguments = $"/DIR=\"{installDirectory}\""
+                };
+                if (!File.Exists(task.Package)) throw new FileNotFoundException("下载后的安装程序不存在。", task.Package);
+                _ = Process.Start(start) ?? throw new InvalidOperationException("安装程序未能启动");
+                text.Text = "安装程序已启动，正在切换到安装向导…";
+                await Task.Delay(500);
                 app.Shutdown();
             }
-            catch (Exception ex) { text.Text = "更新安装失败：" + ex.Message + "\n请关闭此窗口并重新打开原程序后重试。"; }
+            catch (Exception ex)
+            {
+                text.Text = "更新安装失败：" + ex.Message + "\n请关闭此窗口并重新打开原程序后重试。";
+                window.Title = "安装未启动";
+            }
         };
         window.Show();
         return true;
     }
 
-    private static void CopyRuntime(string source, string target)
+    private static Window CreateUpdateWindow(Window? owner, string title, UIElement content, double width, double height)
     {
-        Directory.CreateDirectory(target);
-        foreach (var path in Directory.EnumerateFiles(source)) File.Copy(path, Path.Combine(target, Path.GetFileName(path)), true);
-        foreach (var directory in Directory.EnumerateDirectories(source)) CopyRuntime(directory, Path.Combine(target, Path.GetFileName(directory)));
+        var panel = new Border
+        {
+            Background = Brush("#FFFFFF"),
+            BorderBrush = Brush("#D8E2EE"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(24),
+            Child = content
+        };
+        return new Window
+        {
+            Owner = owner,
+            Title = title,
+            Width = width,
+            Height = height,
+            MinWidth = width,
+            MinHeight = height,
+            SizeToContent = SizeToContent.Height,
+            Background = Brush("#F4F7FC"),
+            Foreground = Brush("#18283D"),
+            FontFamily = new FontFamily("Segoe UI"),
+            FontSize = 14,
+            WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+            Content = panel
+        };
     }
+
+    private static bool ShowPrompt(Window owner, string title, string message, string accept, string cancel)
+    {
+        var content = new StackPanel();
+        content.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Brush("#18283D"), Margin = new Thickness(0, 0, 0, 12) });
+        content.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#52647A"), Margin = new Thickness(0, 0, 0, 22) });
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var cancelButton = CreateDialogButton(cancel, false);
+        cancelButton.Margin = new Thickness(0, 0, 8, 0);
+        cancelButton.Click += (_, _) => ((Window)content.Tag!).DialogResult = false;
+        var acceptButton = CreateDialogButton(accept, true);
+        acceptButton.Click += (_, _) => ((Window)content.Tag!).DialogResult = true;
+        buttons.Children.Add(cancelButton);
+        buttons.Children.Add(acceptButton);
+        content.Children.Add(buttons);
+        var window = CreateUpdateWindow(owner, "程序更新", content, 500, 260);
+        content.Tag = window;
+        window.ShowInTaskbar = false;
+        window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        return window.ShowDialog() == true;
+    }
+
+    private static void ShowNotice(Window owner, string title, string message)
+    {
+        var content = new StackPanel();
+        content.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = Brush("#18283D"), Margin = new Thickness(0, 0, 0, 12) });
+        content.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = Brush("#52647A"), Margin = new Thickness(0, 0, 0, 20) });
+        var button = CreateDialogButton("知道了", true);
+        button.HorizontalAlignment = HorizontalAlignment.Right;
+        button.Click += (_, _) => ((Window)content.Tag!).Close();
+        content.Children.Add(button);
+        var window = CreateUpdateWindow(owner, "程序更新", content, 500, 250);
+        content.Tag = window;
+        window.ShowInTaskbar = false;
+        window.ShowDialog();
+    }
+
+    private static Button CreateDialogButton(string text, bool primary) => new()
+    {
+        Content = text,
+        MinWidth = 96,
+        MinHeight = 38,
+        Padding = new Thickness(14, 7, 14, 7),
+        Background = Brush(primary ? "#185ABC" : "#EAF0F8"),
+        Foreground = Brush(primary ? "#FFFFFF" : "#18283D"),
+        BorderBrush = Brush(primary ? "#185ABC" : "#D8E2EE"),
+        BorderThickness = new Thickness(1),
+        Cursor = System.Windows.Input.Cursors.Hand
+    };
+
+    private static SolidColorBrush Brush(string color) => new((Color)ColorConverter.ConvertFromString(color));
 
     private sealed record InstallTask(string Package, string InstallDirectory, int ParentProcessId, UpdateManifest Manifest, string PublicKey);
 }

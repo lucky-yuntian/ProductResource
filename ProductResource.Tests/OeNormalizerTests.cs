@@ -144,12 +144,16 @@ public sealed class OeNormalizerTests
     }
 
     [Fact]
-    public void UpdateProtocol_UsesIndependentApplicationIdsAndHttps()
+    public void UpdateProtocol_AllowsHttpsAndPrivateIpHttpDownloads()
     {
         Assert.Contains("appId=product-resource-client", UpdateProtocol.BuildCheckUrl(UpdateProtocol.ClientId, "1.0.0"));
         Assert.Contains("appId=product-resource-server", UpdateProtocol.BuildCheckUrl(UpdateProtocol.ServerId, "1.0.0"));
-        Assert.Equal("https", UpdateProtocol.ResolveDownload("/packages/app.exe").Scheme);
+        Assert.Equal(new Uri(UpdateProtocol.Address).Scheme, UpdateProtocol.ResolveDownload("/packages/app.exe").Scheme);
+        Assert.Equal("http", UpdateProtocol.ResolveDownload("http://192.168.110.33:3000/packages/app.exe").Scheme);
+        Assert.Equal("http", UpdateProtocol.ResolveDownload("http://10.1.2.3/packages/app.exe").Scheme);
+        Assert.Equal("http", UpdateProtocol.ResolveDownload("http://172.20.1.5/packages/app.exe").Scheme);
         Assert.Throws<InvalidDataException>(() => UpdateProtocol.ResolveDownload("http://example.com/app.exe"));
+        Assert.Throws<InvalidDataException>(() => UpdateProtocol.ResolveDownload("http://8.8.8.8/app.exe"));
     }
 
     [Fact]

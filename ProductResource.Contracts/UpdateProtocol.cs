@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 
 namespace ProductResource.Contracts;
@@ -10,11 +11,11 @@ public sealed record UpdateManifest(string ReleaseId, string Version, string Pac
 
 public sealed class UpdateProtocol(HttpClient http)
 {
-    public const string Address = "https://update.yuntan.top";
+    public const string Address = "http://192.168.110.53:5189";
     public const string ClientId = "product-resource-client";
-    public const string ClientVersion = "1.0.2";
+    public const string ClientVersion = "1.0.3";
     public const string ServerId = "product-resource-server";
-    public const string ServerVersion = "1.0.2";
+    public const string ServerVersion = "1.0.3";
 
     public static string VersionFor(string appId) => appId switch
     {
@@ -45,8 +46,24 @@ public sealed class UpdateProtocol(HttpClient http)
     public static Uri ResolveDownload(string url)
     {
         var resolved = new Uri(new Uri(Address + "/"), url);
-        if (resolved.Scheme != Uri.UriSchemeHttps) throw new InvalidDataException("更新包必须使用 HTTPS 下载");
-        return resolved;
+        if (resolved.Scheme == Uri.UriSchemeHttps) return resolved;
+        if (resolved.Scheme == Uri.UriSchemeHttp && IsPrivateIpAddress(resolved.Host)) return resolved;
+        throw new InvalidDataException("更新包必须使用 HTTPS，或使用 HTTP 内网 IP 地址下载");
+    }
+
+    private static bool IsPrivateIpAddress(string host)
+    {
+        if (!IPAddress.TryParse(host, out var address)) return false;
+        if (IPAddress.IsLoopback(address)) return true;
+        var bytes = address.GetAddressBytes();
+        if (address.AddressFamily == AddressFamily.InterNetwork)
+        {
+            return bytes[0] == 10 ||
+                   bytes[0] == 172 && bytes[1] is >= 16 and <= 31 ||
+                   bytes[0] == 192 && bytes[1] == 168;
+        }
+
+        return address.AddressFamily == AddressFamily.InterNetworkV6 && address.IsIPv6UniqueLocal;
     }
 
     public static void Validate(UpdateManifest manifest)

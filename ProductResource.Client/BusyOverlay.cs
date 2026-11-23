@@ -59,6 +59,12 @@ public sealed class BusyOverlay : Grid
         return new Operation(this);
     }
 
+    public void UpdateMessage(string message)
+    {
+        Dispatcher.VerifyAccess();
+        _message.Text = message;
+    }
+
     private void End()
     {
         if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(End); return; }

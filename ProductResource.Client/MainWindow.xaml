@@ -512,9 +512,9 @@
                                                     <StackPanel>
                                                         <DockPanel Margin="0,0,0,8">
                                                             <TextBlock Text="模糊匹配阈值" FontWeight="SemiBold" />
-                                                            <TextBlock x:Name="FuzzyThresholdValue" DockPanel.Dock="Right" Text="80%" FontWeight="SemiBold" Foreground="{DynamicResource App.Brush.Primary}" />
+                                                            <TextBlock x:Name="FuzzyThresholdValue" DockPanel.Dock="Right" Text="95%" FontWeight="SemiBold" Foreground="{DynamicResource App.Brush.Primary}" />
                                                         </DockPanel>
-                                                        <Slider x:Name="FuzzyThresholdSlider" Minimum="0" Maximum="100" Value="80" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="FuzzyThresholdSlider_ValueChanged" />
+                                                        <Slider x:Name="FuzzyThresholdSlider" Minimum="0" Maximum="100" Value="95" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="FuzzyThresholdSlider_ValueChanged" />
                                                         <TextBlock Text="0% 时仅进行精确匹配" FontSize="11" Foreground="{DynamicResource App.Brush.TextHint}" Margin="0,5,0,0" />
                                                     </StackPanel>
                                                 </Border>
@@ -523,16 +523,21 @@
                                     </Border>
                                 </Grid>
                                 <TextBlock x:Name="BatchSummary" Grid.Row="1" Margin="4,10" Foreground="{DynamicResource App.Brush.TextSecondary}" TextWrapping="Wrap" />
-                                <DataGrid x:Name="BatchGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="行" Binding="{Binding RowNumber}" Width="60" />
-                                        <DataGridTextColumn Header="原始 OE" Binding="{Binding OriginalOe}" Width="*" />
-                                        <DataGridTextColumn Header="标准 OE" Binding="{Binding StandardizedOe}" Width="*" />
-                                        <DataGridTextColumn Header="状态" Binding="{Binding StatusText}" Width="*" />
-                                        <DataGridTextColumn Header="匹配数" Binding="{Binding MatchCount}" Width="80" />
-                                        <DataGridTextColumn Header="候选产品" Binding="{Binding CandidateText}" Width="3*" />
-                                    </DataGrid.Columns>
-                                </DataGrid>
+                                <Grid Grid.Row="2">
+                                    <DataGrid x:Name="BatchGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="行" Binding="{Binding RowNumber}" Width="60" />
+                                            <DataGridTextColumn Header="原始 OE" Binding="{Binding OriginalOe}" Width="*" />
+                                            <DataGridTextColumn Header="标准 OE" Binding="{Binding StandardizedOe}" Width="*" />
+                                            <DataGridTextColumn Header="状态" Binding="{Binding StatusText}" Width="*" />
+                                            <DataGridTextColumn Header="匹配数" Binding="{Binding MatchCount}" Width="80" />
+                                            <DataGridTextColumn Header="候选产品" Binding="{Binding CandidateText}" Width="3*" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <Border x:Name="BatchEmptyState" Background="{DynamicResource App.Brush.Surface}" BorderBrush="{DynamicResource App.Brush.Outline}" BorderThickness="1" CornerRadius="8" Margin="1" IsHitTestVisible="False">
+                                        <TextBlock x:Name="BatchEmptyMessage" Text="选择 Excel/CSV 文件后开始查询" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource App.Brush.TextSecondary}" TextWrapping="Wrap" Margin="24" />
+                                    </Border>
+                                </Grid>
                             </Grid>
                             <Grid x:Name="ImportPanel" Visibility="Collapsed">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
@@ -639,8 +644,8 @@
                                             <DatePicker x:Name="OperationLogFrom" Width="150" Style="{StaticResource FilterDatePicker}" materialDesign:HintAssist.Hint="开始日期" Margin="0,0,8,0"/>
                                             <DatePicker x:Name="OperationLogTo" Width="150" Style="{StaticResource FilterDatePicker}" materialDesign:HintAssist.Hint="结束日期" Margin="0,0,8,0"/>
                                             <TextBox x:Name="OperationLogUsername" Width="150" materialDesign:HintAssist.Hint="操作者编码或显示名称" Margin="0,0,8,0"/>
-                                            <ComboBox x:Name="OperationLogModule" Width="150" Style="{StaticResource FilterPicker}" Margin="0,0,8,0"><ComboBoxItem Content="全部模块"/><ComboBoxItem Content="认证"/><ComboBoxItem Content="产品资料"/><ComboBoxItem Content="开发资料"/><ComboBoxItem Content="用户管理"/><ComboBoxItem Content="批量查询"/><ComboBoxItem Content="取号器"/><ComboBoxItem Content="系统设置"/></ComboBox>
-                                            <ComboBox x:Name="OperationLogAction" Width="120" Style="{StaticResource FilterPicker}" Margin="0,0,8,0"><ComboBoxItem Content="全部动作"/><ComboBoxItem Content="登录"/><ComboBoxItem Content="新增"/><ComboBoxItem Content="修改"/><ComboBoxItem Content="删除"/><ComboBoxItem Content="密码修改"/><ComboBoxItem Content="密码重置"/></ComboBox>
+                                            <ComboBox x:Name="OperationLogModule" Width="150" Style="{StaticResource FilterPicker}" Margin="0,0,8,0"><ComboBoxItem Content="全部模块"/><ComboBoxItem Content="账号登录" Tag="认证"/><ComboBoxItem Content="产品资料"/><ComboBoxItem Content="开发资料"/><ComboBoxItem Content="用户与权限" Tag="用户管理"/><ComboBoxItem Content="批量 OE 查询" Tag="批量查询"/><ComboBoxItem Content="取号器"/><ComboBoxItem Content="系统设置"/></ComboBox>
+                                            <ComboBox x:Name="OperationLogAction" Width="120" Style="{StaticResource FilterPicker}" Margin="0,0,8,0"><ComboBoxItem Content="全部动作"/><ComboBoxItem Content="登录"/><ComboBoxItem Content="新增"/><ComboBoxItem Content="修改"/><ComboBoxItem Content="删除"/><ComboBoxItem Content="修改密码" Tag="密码修改"/><ComboBoxItem Content="重置密码" Tag="密码重置"/></ComboBox>
                                             <Button Content="查询" Style="{StaticResource PrimaryButton}" Click="SearchOperationLogs_Click"/>
                                         </WrapPanel>
                                     </Border>
@@ -650,10 +655,10 @@
                                         <DataGridTextColumn Header="操作日期" Binding="{Binding LocalTime}" Width="180" MinWidth="180" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellCode}"/>
                                         <DataGridTextColumn Header="操作者" Binding="{Binding DisplayUser}" Width="150" MinWidth="120" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
                                         <DataGridTextColumn Header="IP" Binding="{Binding IpAddress}" Width="130" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellCode}"/>
-                                        <DataGridTextColumn Header="模块" Binding="{Binding Module}" Width="100" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
-                                        <DataGridTextColumn Header="动作" Binding="{Binding ActionType}" Width="90" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
+                                        <DataGridTextColumn Header="模块" Binding="{Binding ModuleDisplay}" Width="120" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
+                                        <DataGridTextColumn Header="动作" Binding="{Binding ActionDisplay}" Width="90" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
                                         <DataGridTextColumn Header="对象" Binding="{Binding DisplayObject}" Width="220" MinWidth="140" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
-                                        <DataGridTextColumn Header="摘要" Binding="{Binding Summary}" Width="*" MinWidth="180" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
+                                        <DataGridTextColumn Header="摘要" Binding="{Binding SummaryDisplay}" Width="*" MinWidth="180" HeaderStyle="{StaticResource GridColumnHeader}" ElementStyle="{StaticResource GridCellText}"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
                                 <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,8,0,8">
@@ -661,11 +666,9 @@
                                     <TextBlock x:Name="OperationLogsPageInfo" VerticalAlignment="Center" Margin="10,0"/>
                                     <Button Content="下一页" Style="{StaticResource CompactPageButton}" Click="OperationLogsNext_Click"/>
                                 </DockPanel>
-                                <Grid x:Name="OperationLogDiffPanel" Grid.Row="3" Visibility="Collapsed" MaxHeight="240">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,8,0"><TextBlock Text="变更前" FontWeight="SemiBold" Margin="0,0,0,5"/><TextBox x:Name="OperationLogBefore" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="8,0,0,0"><TextBlock Text="变更后" FontWeight="SemiBold" Margin="0,0,0,5"/><TextBox x:Name="OperationLogAfter" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></StackPanel>
-                                </Grid>
+                                <Border x:Name="OperationLogDiffPanel" Grid.Row="3" Visibility="Collapsed" MaxHeight="240" Style="{StaticResource FieldCard}" Padding="12" Margin="0,0,0,4">
+                                    <StackPanel><TextBlock Text="变更内容" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/><TextBox x:Name="OperationLogChanges" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" MinHeight="56"/></StackPanel>
+                                </Border>
                             </Grid>
                         </Grid>
                     </Grid>

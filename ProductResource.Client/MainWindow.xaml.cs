@@ -21,7 +21,7 @@ public partial class MainWindow : Window
  private bool _batchSettingsLoading;
  private System.Threading.CancellationTokenSource? _batchSettingsSaveDelay;
  private bool _fuzzyMatchEnabled;
- private int _fuzzyMatchThreshold=80;
+ private int _fuzzyMatchThreshold=95;
  private readonly BusyOverlay _busyOverlay;
  private readonly ToastService _toast;
  private System.Windows.Controls.Primitives.Popup _moreActionsPopup=null!;
@@ -43,7 +43,28 @@ public partial class MainWindow : Window
   UsersGrid.Columns.Add(new System.Windows.Controls.DataGridTextColumn{Header="显示名称",Binding=new System.Windows.Data.Binding(nameof(UserDto.DisplayName)),Width=new System.Windows.Controls.DataGridLength(1.5,System.Windows.Controls.DataGridLengthUnitType.Star),MinWidth=110,HeaderStyle=headerStyle,ElementStyle=cellStyle});
   UsersGrid.Columns.Add(new System.Windows.Controls.DataGridTextColumn{Header="角色",Binding=new System.Windows.Data.Binding(nameof(UserDto.RoleDisplay)),Width=new System.Windows.Controls.DataGridLength(1,System.Windows.Controls.DataGridLengthUnitType.Star),MinWidth=100,HeaderStyle=headerStyle,ElementStyle=cellStyle});
   UsersGrid.Columns.Add(new System.Windows.Controls.DataGridTemplateColumn{Header="状态",Width=new System.Windows.Controls.DataGridLength(1,System.Windows.Controls.DataGridLengthUnitType.Star),MinWidth=100,HeaderStyle=headerStyle,CellTemplate=(System.Windows.DataTemplate)FindResource("ActiveStatusBadge")});
-  var modules=new[]{("dashboard","工作台",new[]{("view","查看")}),("productSearch","产品搜索",new[]{("view","查看")}),("productArchive","产品档案",new[]{("view","查看"),("create","新增"),("edit","编辑"),("delete","删除")}),("categoryArchive","产品资料分类档案",new[]{("view","查看"),("create","新增"),("edit","编辑"),("delete","删除"),("deleteUsedFields","删除已使用字段")}),("developmentArchive","开发档案",new[]{("view","查看"),("create","新增"),("edit","编辑"),("delete","删除")}),("developmentCategoryArchive","开发资料分类档案",new[]{("view","查看"),("create","新增"),("edit","编辑"),("delete","删除"),("deleteUsedFields","删除已使用字段")}), ("numbering","取号器",new[]{("view","查看"),("create","取号")}), ("batchQuery","批量 OE 查询",new[]{("view","查询/历史查看"),("export","导出"),("configureExport","配置导出字段")})};foreach(var (key,label,actions) in modules){var parent=new System.Windows.Controls.TreeViewItem{Header=label,IsExpanded=true,Tag=key,Margin=new Thickness(0,2,0,2),Padding=new Thickness(2)};foreach(var (action,actionLabel) in actions){var permission=$"{key}.{action}";var check=new System.Windows.Controls.CheckBox{Content=actionLabel,Tag=permission,Margin=new Thickness(4,0,8,0),MinHeight=26,FontSize=14};_permissionChecks[permission]=check;parent.Items.Add(new System.Windows.Controls.TreeViewItem{Header=check,Margin=new Thickness(0,0,0,1),Padding=new Thickness(2)});}PermissionTree.Items.Add(parent);}}
+  _permissionChecks.Clear();PermissionTree.Items.Clear();
+  System.Windows.Controls.TreeViewItem AddModule(string key,string label,params (string Action,string ActionLabel)[] actions)
+  {
+   var module=new System.Windows.Controls.TreeViewItem{Header=label,IsExpanded=false,Tag=key,Margin=new Thickness(0,2,0,2),Padding=new Thickness(2)};
+   foreach(var (action,actionLabel) in actions){var permission=$"{key}.{action}";var check=new System.Windows.Controls.CheckBox{Content=actionLabel,Tag=permission,Margin=new Thickness(4,0,8,0),MinHeight=26,FontSize=14};_permissionChecks[permission]=check;module.Items.Add(new System.Windows.Controls.TreeViewItem{Header=check,IsExpanded=false,Margin=new Thickness(0,0,0,1),Padding=new Thickness(2)});}
+   return module;
+  }
+  System.Windows.Controls.TreeViewItem AddGroup(string key,string label,params System.Windows.Controls.TreeViewItem[] modules)
+  {var group=new System.Windows.Controls.TreeViewItem{Header=label,IsExpanded=false,Tag=key,Margin=new Thickness(0,2,0,2),Padding=new Thickness(2)};foreach(var module in modules)group.Items.Add(module);return group;}
+  PermissionTree.Items.Add(AddModule("dashboard","工作台",("view","查看")));
+  PermissionTree.Items.Add(AddGroup("productData","产品资料",
+   AddModule("productSearch","产品搜索",("view","查看")),
+   AddModule("productArchive","产品档案",("view","查看"),("create","新增"),("edit","编辑"),("delete","删除")),
+   AddModule("categoryArchive","分类档案",("view","查看"),("create","新增"),("edit","编辑"),("delete","删除"),("deleteUsedFields","删除已使用字段"))));
+  PermissionTree.Items.Add(AddGroup("developmentData","开发资料",
+   AddModule("developmentArchive","开发档案",("view","查看"),("create","新增"),("edit","编辑"),("delete","删除")),
+   AddModule("developmentCategoryArchive","分类档案",("view","查看"),("create","新增"),("edit","编辑"),("delete","删除"),("deleteUsedFields","删除已使用字段"))));
+  PermissionTree.Items.Add(AddModule("numbering","取号器",("view","查看"),("create","取号")));
+  PermissionTree.Items.Add(AddModule("batchQuery","批量 OE 查询",("view","查询/历史查看"),("export","导出"),("configureExport","配置导出字段")));
+  PermissionTree.Items.Add(AddGroup("userManagement","用户管理",
+   AddModule("operationLogs","操作日志",("view","查看"))));
+ }
 
  private void SetupFieldControls()
  {
@@ -67,7 +88,7 @@ public partial class MainWindow : Window
  private void SaveApiAddress(){var settings=ReadClientSettings();settings["apiBaseUrl"]=ApiUrl.Text.TrimEnd('/');WriteClientSettings(settings);}
  private void SaveRememberedCredentials(string username,string password){var settings=ReadClientSettings();settings["apiBaseUrl"]=ApiUrl.Text.TrimEnd('/');if(RememberPassword.IsChecked==true){var plain=Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new RememberedCredentials(username,password)));settings["credentials"]=Convert.ToBase64String(System.Security.Cryptography.ProtectedData.Protect(plain,null,System.Security.Cryptography.DataProtectionScope.CurrentUser));settings["rememberPassword"]="true";}else{settings.Remove("credentials");settings.Remove("rememberPassword");}WriteClientSettings(settings);}
  private void RememberPassword_Unchecked(object sender,RoutedEventArgs e){var settings=ReadClientSettings();settings.Remove("credentials");settings.Remove("rememberPassword");WriteClientSettings(settings);}
- private void ConfigureApiClient(){var address=new Uri(ApiUrl.Text.TrimEnd('/')+"/");if(_http.BaseAddress?.AbsoluteUri!=address.AbsoluteUri){_http.Dispose();_http=new HttpClient(new BusyHttpHandler(_busyOverlay)){BaseAddress=address};_http.DefaultRequestHeaders.Authorization=string.IsNullOrWhiteSpace(_token)?null:new AuthenticationHeaderValue("Bearer",_token);}}
+ private void ConfigureApiClient(){var address=new Uri(ApiUrl.Text.TrimEnd('/')+"/");if(_http.BaseAddress?.AbsoluteUri!=address.AbsoluteUri){_http.Dispose();_http=new HttpClient(new BusyHttpHandler(_busyOverlay)){BaseAddress=address,Timeout=TimeSpan.FromMinutes(6)};_http.DefaultRequestHeaders.Authorization=string.IsNullOrWhiteSpace(_token)?null:new AuthenticationHeaderValue("Bearer",_token);}}
  private void SetAuth(){_http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",_token);}
  private bool Has(string permission)=>_isAdministrator||_permissions.Contains(permission,StringComparer.Ordinal);
 
@@ -78,7 +99,7 @@ public partial class MainWindow : Window
     _imageCache.Clear();SaveApiAddress();ConfigureApiClient();var loginName=Username.Text.Trim();var response=await _http.PostAsJsonAsync("api/auth/login",new LoginRequest(loginName,Password.Password));
     if(!response.IsSuccessStatusCode){var detail=await response.Content.ReadAsStringAsync();var message=response.StatusCode==System.Net.HttpStatusCode.Unauthorized?"用户名或密码错误。":$"服务端返回 HTTP {(int)response.StatusCode}，请确认地址指向产品资源管理 API。";throw new Exception(string.IsNullOrWhiteSpace(detail)?message:$"{message} {detail}");}
     var data=await response.Content.ReadFromJsonAsync<LoginResponse>()??throw new Exception("登录响应无效");SaveRememberedCredentials(loginName,Password.Password);_token=data.Token;_role=data.Role;_username=data.Username;_isAdministrator=data.IsAdministrator;_isRootAdmin=data.IsRootAdmin;_permissions=(data.Permissions??[]).ToArray();SetAuth();UserLabel.Text=data.Username+(_isAdministrator?" · 管理员":"");LoginPanel.Visibility=Visibility.Collapsed;Workspace.Visibility=Visibility.Visible;NavigationColumn.Width=new GridLength(225);NavigationPanel.Visibility=Visibility.Visible;
-    DashboardNav.Visibility=Has("dashboard.view")?Visibility.Visible:Visibility.Collapsed;SearchNav.Visibility=Has("productSearch.view")?Visibility.Visible:Visibility.Collapsed;BatchNav.Visibility=Has("batchQuery.view")?Visibility.Visible:Visibility.Collapsed;BatchExportOriginalButton.Visibility=Has("batchQuery.export")?Visibility.Visible:Visibility.Collapsed;BatchExportDetailButton.Visibility=Has("batchQuery.export")?Visibility.Visible:Visibility.Collapsed;BatchExportFieldsButton.Visibility=Has("batchQuery.configureExport")?Visibility.Visible:Visibility.Collapsed;FuzzyMatchToggle.IsEnabled=Has("batchQuery.view");FuzzyThresholdButton.IsEnabled=Has("batchQuery.view");NumberingNav.Visibility=Has("numbering.view")?Visibility.Visible:Visibility.Collapsed;ProductArchiveNav.Visibility=Has("productArchive.view")?Visibility.Visible:Visibility.Collapsed;CategoryArchiveNav.Visibility=Has("categoryArchive.view")?Visibility.Visible:Visibility.Collapsed;DevelopmentArchiveNav.Visibility=Has("developmentArchive.view")?Visibility.Visible:Visibility.Collapsed;DevelopmentCategoryArchiveNav.Visibility=Has("developmentCategoryArchive.view")?Visibility.Visible:Visibility.Collapsed;OperationLogsNav.Visibility=_isAdministrator?Visibility.Visible:Visibility.Collapsed;UserGroupExpander.Visibility=_isAdministrator?Visibility.Visible:Visibility.Collapsed;
+    DashboardNav.Visibility=Has("dashboard.view")?Visibility.Visible:Visibility.Collapsed;SearchNav.Visibility=Has("productSearch.view")?Visibility.Visible:Visibility.Collapsed;BatchNav.Visibility=Has("batchQuery.view")?Visibility.Visible:Visibility.Collapsed;BatchExportOriginalButton.Visibility=Has("batchQuery.export")?Visibility.Visible:Visibility.Collapsed;BatchExportDetailButton.Visibility=Has("batchQuery.export")?Visibility.Visible:Visibility.Collapsed;BatchExportFieldsButton.Visibility=Has("batchQuery.configureExport")?Visibility.Visible:Visibility.Collapsed;FuzzyMatchToggle.IsEnabled=Has("batchQuery.view");FuzzyThresholdButton.IsEnabled=Has("batchQuery.view");NumberingNav.Visibility=Has("numbering.view")?Visibility.Visible:Visibility.Collapsed;ProductArchiveNav.Visibility=Has("productArchive.view")?Visibility.Visible:Visibility.Collapsed;CategoryArchiveNav.Visibility=Has("categoryArchive.view")?Visibility.Visible:Visibility.Collapsed;DevelopmentArchiveNav.Visibility=Has("developmentArchive.view")?Visibility.Visible:Visibility.Collapsed;DevelopmentCategoryArchiveNav.Visibility=Has("developmentCategoryArchive.view")?Visibility.Visible:Visibility.Collapsed;var canViewLogs=_isAdministrator||Has("operationLogs.view");OperationLogsNav.Visibility=canViewLogs?Visibility.Visible:Visibility.Collapsed;UserCreateNav.Visibility=_isAdministrator?Visibility.Visible:Visibility.Collapsed;RoleNav.Visibility=_isAdministrator?Visibility.Visible:Visibility.Collapsed;PermissionNav.Visibility=_isAdministrator?Visibility.Visible:Visibility.Collapsed;UserGroupExpander.Visibility=canViewLogs?Visibility.Visible:Visibility.Collapsed;
     await LoadBatchQuerySettingsAsync();await LoadListSettingsAsync();await LoadPageSettingsAsync();if(_isAdministrator)await LoadRolesAsync();
     Status.Text="";
     var landingPage=Has("dashboard.view")?"dashboard":Has("productSearch.view")?"products":Has("productArchive.view")?"productArchive":Has("developmentArchive.view")?"developmentArchive":Has("categoryArchive.view")?"categoryArchive":Has("developmentCategoryArchive.view")?"developmentCategoryArchive":Has("numbering.view")?"numbering":"products";
@@ -100,7 +121,7 @@ public partial class MainWindow : Window
   private async void Navigate_Click(object sender,RoutedEventArgs e)
   {
    if(sender is not FrameworkElement element)return;var page=element.Tag?.ToString();if(page is null)return;
-   if((page=="batchQuery"&&!Has("batchQuery.view"))||(page=="productArchive"&&!Has("productArchive.view"))||(page=="categoryArchive"&&!Has("categoryArchive.view"))||(page=="developmentArchive"&&!Has("developmentArchive.view"))||(page=="developmentCategoryArchive"&&!Has("developmentCategoryArchive.view"))||(page=="operationLogs"&&!_isAdministrator))return;
+   if((page=="batchQuery"&&!Has("batchQuery.view"))||(page=="productArchive"&&!Has("productArchive.view"))||(page=="categoryArchive"&&!Has("categoryArchive.view"))||(page=="developmentArchive"&&!Has("developmentArchive.view"))||(page=="developmentCategoryArchive"&&!Has("developmentCategoryArchive.view"))||(page=="operationLogs"&&!_isAdministrator&&!Has("operationLogs.view")))return;
    if(page=="changePassword"){await ChangeMyPasswordAsync();return;}
    SetActivePanel(page);
    if(page=="listSettings")_listSettingsDevelopment=_developmentMode;_archiveMode=page=="productArchive";_developmentMode=page=="developmentArchive";_developmentCategoryMode=page=="developmentCategoryArchive";_archiveAddButton.Content=_developmentMode?"新增开发档案":"新增产品";
@@ -128,7 +149,7 @@ public partial class MainWindow : Window
    UsersPanel.Visibility=page=="users"&&_isAdministrator?Visibility.Visible:Visibility.Collapsed;
    PermissionsPanel.Visibility=page=="permissions"&&_isAdministrator?Visibility.Visible:Visibility.Collapsed;
    RolesPanel.Visibility=page=="roles"&&_isAdministrator?Visibility.Visible:Visibility.Collapsed;
-   OperationLogsPanel.Visibility=page=="operationLogs"&&_isAdministrator?Visibility.Visible:Visibility.Collapsed;
+   OperationLogsPanel.Visibility=page=="operationLogs"&&(_isAdministrator||Has("operationLogs.view"))?Visibility.Visible:Visibility.Collapsed;
    _listSettingsPanel.Visibility=page=="listSettings"?Visibility.Visible:Visibility.Collapsed;
   }
   private void SetNavigationSelection(string page){foreach(var button in new[]{DashboardNav,SearchNav,BatchNav,NumberingNav,ProductArchiveNav,CategoryArchiveNav,DevelopmentArchiveNav,DevelopmentCategoryArchiveNav,UserCreateNav,RoleNav,PermissionNav,OperationLogsNav,ListSettingsNav,ChangePasswordNav}){var active=Equals(button.Tag?.ToString(),page);if(active){button.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty,"App.Brush.NavigationActive");button.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty,"App.Brush.OnNavigationActive");}else{button.ClearValue(System.Windows.Controls.Control.BackgroundProperty);button.ClearValue(System.Windows.Controls.Control.ForegroundProperty);}}}
@@ -270,6 +291,19 @@ public partial class MainWindow : Window
   {
    if(_archiveMode||ProductsGrid.SelectedItem is not ProductRow row)return;
    var product=row.Product;
+   if(!_developmentMode)
+   {
+    try
+    {
+     var fullProduct=await _http.GetFromJsonAsync<ProductDto>($"api/products/{row.Product.Id}");
+     if(fullProduct is not null)product=fullProduct;
+    }
+    catch
+    {
+     // 搜索结果已有完整记录，单项详情请求失败时继续展示列表数据。
+    }
+    if(ProductsGrid.SelectedItem is not ProductRow selected||selected.Product.Id!=row.Product.Id)return;
+   }
    DetailSkuLabel.Text=_developmentMode?_developmentSkuLabel:_detailFieldDefinitions.FirstOrDefault(field=>field.SystemKey=="sku")?.Name??"SKU";
    DetailBrandLabel.Text=_detailFieldDefinitions.FirstOrDefault(field=>field.SystemKey=="brand")?.Name??"品牌";
    DetailSku.Text=EmptyValue(product.Sku);
@@ -281,7 +315,7 @@ public partial class MainWindow : Window
    SelectableDetailText.Paint(DetailSku,DetailSku.Text,_currentDetailSearchTerm);
    SelectableDetailText.Paint(DetailBrand,DetailBrand.Text,_currentDetailSearchTerm);
    SelectableDetailText.Paint(DetailDescription,DetailDescription.Text,_currentDetailSearchTerm);
-   SetOeHighlight(DetailOe,string.Join("、",product.OeNumbers),_currentDetailSearchTerm);
+   SelectableDetailText.PaintMatchedOes(DetailOe,product.OeNumbers,_currentDetailSearchTerm);
    SetOeHighlight(DetailCustomer,string.Join("、",product.CustomerNumbers??[]),_currentDetailSearchTerm);
    _currentDetailAttributes=_detailFieldDefinitions
     .Where(field=>field.Type!="Milestone"&&field.SystemKey is not("sku" or "brand" or "description"))
@@ -516,18 +550,90 @@ public partial class MainWindow : Window
   catch(Exception ex){_toast.Error("保存失败："+ex.Message);}
  }
 
- private async Task LoadBatchQuerySettingsAsync(){if(!Has("batchQuery.view"))return;try{_batchSettingsLoading=true;var settings=await _http.GetFromJsonAsync<BatchQuerySettingsDto>("api/me/batch-query-settings")??new BatchQuerySettingsDto(false,80);_fuzzyMatchEnabled=settings.FuzzyMatchEnabled;_fuzzyMatchThreshold=settings.FuzzyMatchThreshold;FuzzyMatchToggle.IsChecked=_fuzzyMatchEnabled;FuzzyThresholdSlider.Value=_fuzzyMatchThreshold;FuzzyThresholdValue.Text=$"{_fuzzyMatchThreshold}%";UpdateFuzzyVisuals();}finally{_batchSettingsLoading=false;}}
+ private async Task LoadBatchQuerySettingsAsync(){if(!Has("batchQuery.view"))return;try{_batchSettingsLoading=true;var settings=await _http.GetFromJsonAsync<BatchQuerySettingsDto>("api/me/batch-query-settings")??new BatchQuerySettingsDto(false,95);_fuzzyMatchEnabled=settings.FuzzyMatchEnabled;_fuzzyMatchThreshold=settings.FuzzyMatchThreshold;FuzzyMatchToggle.IsChecked=_fuzzyMatchEnabled;FuzzyThresholdSlider.Value=_fuzzyMatchThreshold;FuzzyThresholdValue.Text=$"{_fuzzyMatchThreshold}%";UpdateFuzzyVisuals();}finally{_batchSettingsLoading=false;}}
  private void UpdateFuzzyVisuals(){FuzzyCapsule.SetResourceReference(BackgroundProperty,_fuzzyMatchEnabled?"App.Brush.FuzzyOn":"App.Brush.FuzzyOff");FuzzyThumb.HorizontalAlignment=_fuzzyMatchEnabled?HorizontalAlignment.Right:HorizontalAlignment.Left;}
  private void FuzzyMatchToggle_Changed(object sender,RoutedEventArgs e){if(_batchSettingsLoading)return;_fuzzyMatchEnabled=FuzzyMatchToggle.IsChecked==true;UpdateFuzzyVisuals();FuzzyThresholdPopup.IsOpen=false;ScheduleBatchSettingsSave();}
  private void FuzzyThresholdButton_Click(object sender,RoutedEventArgs e){FuzzyThresholdPopup.IsOpen=!FuzzyThresholdPopup.IsOpen;}
  private void FuzzyThresholdSlider_ValueChanged(object sender,System.Windows.RoutedPropertyChangedEventArgs<double> e){if(FuzzyThresholdValue is null)return;_fuzzyMatchThreshold=(int)Math.Round(FuzzyThresholdSlider.Value);FuzzyThresholdValue.Text=$"{_fuzzyMatchThreshold}%";if(!_batchSettingsLoading)ScheduleBatchSettingsSave();}
  private void ScheduleBatchSettingsSave(){_batchSettingsSaveDelay?.Cancel();_batchSettingsSaveDelay?.Dispose();_batchSettingsSaveDelay=new System.Threading.CancellationTokenSource();var token=_batchSettingsSaveDelay.Token;_ = Task.Run(async()=>{try{await Task.Delay(350,token);await Dispatcher.InvokeAsync(()=>{_ = SaveBatchQuerySettingsAsync();});}catch(OperationCanceledException){}});}
  private async Task SaveBatchQuerySettingsAsync(){if(_batchSettingsLoading||!Has("batchQuery.view"))return;try{var response=await _http.PutAsJsonAsync("api/me/batch-query-settings",new UpdateBatchQuerySettingsRequest(_fuzzyMatchEnabled,_fuzzyMatchThreshold));if(!response.IsSuccessStatusCode)throw new Exception(await response.Content.ReadAsStringAsync());BatchSummary.Text="模糊查找设置已保存";}catch(Exception ex){BatchSummary.Text="模糊查找设置保存失败："+ex.Message;}}
- private async void Batch_Click(object sender,RoutedEventArgs e){var dialog=new OpenFileDialog{Filter="Excel 或 CSV|*.xlsx;*.csv"};if(dialog.ShowDialog()!=true)return;using var busy=_busyOverlay.Begin("正在读取文件并查询 OE…");try{using var form=new MultipartFormDataContent();using var file=File.OpenRead(dialog.FileName);form.Add(new StreamContent(file),"file",Path.GetFileName(dialog.FileName));form.Add(new StringContent(_fuzzyMatchEnabled.ToString(System.Globalization.CultureInfo.InvariantCulture)),"fuzzyMatchEnabled");form.Add(new StringContent(_fuzzyMatchThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture)),"fuzzyMatchThreshold");var response=await _http.PostAsync("api/batch-query",form);if(!response.IsSuccessStatusCode)throw new Exception(await response.Content.ReadAsStringAsync());var task=await response.Content.ReadFromJsonAsync<BatchTaskDto>()??throw new Exception("任务响应无效");_selectedTask=task.Id;await LoadTaskAsync(task.Id);}catch(Exception ex){BatchSummary.Text="查询失败："+ex.Message;}}
+ private async void Batch_Click(object sender,RoutedEventArgs e)
+ {
+  var dialog=new OpenFileDialog{Filter="Excel 或 CSV|*.xlsx;*.csv"};if(dialog.ShowDialog()!=true)return;
+  BatchPanel.Visibility=Visibility.Visible;_selectedTask=null;BatchGrid.ItemsSource=null;BatchEmptyState.Visibility=Visibility.Visible;BatchEmptyMessage.Text="正在读取文件并查询 OE…";BatchSummary.Text="正在导入并查询…";
+  using var busy=_busyOverlay.Begin("正在读取文件并查询 OE…");
+  try
+  {
+   using var form=new MultipartFormDataContent();using var file=File.OpenRead(dialog.FileName);form.Add(new StreamContent(file),"file",Path.GetFileName(dialog.FileName));form.Add(new StringContent(_fuzzyMatchEnabled.ToString(System.Globalization.CultureInfo.InvariantCulture)),"fuzzyMatchEnabled");form.Add(new StringContent(_fuzzyMatchThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture)),"fuzzyMatchThreshold");
+   var response=await _http.PostAsync("api/batch-query",form);if(!response.IsSuccessStatusCode)throw new Exception(await ReadBatchErrorAsync(response));
+   var task=await response.Content.ReadFromJsonAsync<BatchTaskDto>()??throw new Exception("任务响应无效");_selectedTask=task.Id;await LoadTaskAsync(task.Id);
+  }
+  catch(Exception ex){var error="查询失败："+ex.Message;BatchSummary.Text=error;BatchEmptyMessage.Text=error;BatchEmptyState.Visibility=Visibility.Visible;}
+ }
  private async void History_Click(object sender,RoutedEventArgs e)=>await LoadHistoryAsync();
- private async Task LoadHistoryAsync(){try{var tasks=await _http.GetFromJsonAsync<BatchTaskDto[]>("api/batch-query")??[];if(tasks.Length==0){BatchSummary.Text="暂无历史任务";return;}var picker=new TaskPickerWindow(tasks){Owner=this};if(picker.ShowDialog()==true&&picker.Selected is{} task){_selectedTask=task.Id;await LoadTaskAsync(task.Id);}}catch(Exception ex){BatchSummary.Text=ex.Message;}}
- private async Task LoadTaskAsync(long id){using var busy=_busyOverlay.Begin("正在加载查询结果…");var detail=await _http.GetFromJsonAsync<BatchTaskDetailDto>($"api/batch-query/{id}")??throw new Exception("任务不存在");BatchGrid.ItemsSource=detail.Results.Select(x=>new BatchRow(x)).ToArray();var task=detail.Task;BatchSummary.Text=$"任务 {task.Id} · {task.FileName} · {task.TotalRows} 行 · 唯一 {task.UniqueMatches} / 多个 {task.MultipleMatches} / 未匹配 {task.Unmatched} / 错误 {task.Errors}";}
- private async void Export_Click(object sender,RoutedEventArgs e){if(!Has("batchQuery.export")){BatchSummary.Text="当前账号没有导出权限";return;}if(_selectedTask is null){BatchSummary.Text="请先查询或从历史中选择任务";return;}var format=(sender as FrameworkElement)?.Tag?.ToString()=="original"?"original":"detail";var suffix=format=="original"?"原格式":"完整格式";var dialog=new SaveFileDialog{Filter="Excel 文件|*.xlsx",FileName=$"OE匹配结果-{_selectedTask}-{suffix}.xlsx"};if(dialog.ShowDialog()!=true)return;using var busy=_busyOverlay.Begin("正在整理并导出 Excel…");try{using var response=await _http.GetAsync($"api/batch-query/{_selectedTask}/export?format={format}");if(!response.IsSuccessStatusCode)throw new Exception(await response.Content.ReadAsStringAsync());await File.WriteAllBytesAsync(dialog.FileName,await response.Content.ReadAsByteArrayAsync());BatchSummary.Text="结果已导出："+dialog.FileName;}catch(Exception ex){BatchSummary.Text="导出失败："+ex.Message;}}
+ private async Task LoadHistoryAsync()
+ {
+  try
+  {
+   var tasks=await _http.GetFromJsonAsync<BatchTaskDto[]>("api/batch-query")??[];
+   if(tasks.Length==0){BatchGrid.ItemsSource=null;BatchSummary.Text="暂无历史任务";BatchEmptyMessage.Text="暂无历史查询任务";BatchEmptyState.Visibility=Visibility.Visible;return;}
+   var picker=new TaskPickerWindow(tasks){Owner=this};if(picker.ShowDialog()==true&&picker.Selected is{} task){_selectedTask=task.Id;await LoadTaskAsync(task.Id);}
+  }
+  catch(Exception ex){var error="读取历史任务失败："+ex.Message;BatchSummary.Text=error;BatchEmptyMessage.Text=error;BatchEmptyState.Visibility=Visibility.Visible;}
+ }
+ private async Task LoadTaskAsync(long id)
+ {
+  using var busy=_busyOverlay.Begin("正在加载查询结果…");
+  var detail=await _http.GetFromJsonAsync<BatchTaskDetailDto>($"api/batch-query/{id}")??throw new Exception("任务不存在");
+  var rows=detail.Results.Select(x=>new BatchRow(x)).ToArray();BatchGrid.ItemsSource=rows;var task=detail.Task;
+  BatchSummary.Text=$"任务 {task.Id} · {task.FileName} · {task.TotalRows} 行 · 唯一 {task.UniqueMatches} / 多个 {task.MultipleMatches} / 未匹配 {task.Unmatched} / 错误 {task.Errors}";
+  BatchEmptyMessage.Text=task.TotalRows==0?"文件中没有可查询的 OE 数据。":"服务端已创建任务，但没有返回结果明细，请重新查询或查看服务端日志。";
+  BatchEmptyState.Visibility=rows.Length==0?Visibility.Visible:Visibility.Collapsed;
+ }
+ private static async Task<string> ReadBatchErrorAsync(HttpResponseMessage response)
+ {
+  var body=(await response.Content.ReadAsStringAsync()).Trim();
+  if(body.Length>0)return body;
+  var status=$"服务端返回 HTTP {(int)response.StatusCode} ({response.ReasonPhrase})";
+  return response.StatusCode switch
+  {
+   System.Net.HttpStatusCode.Unauthorized=>status+"，登录状态可能已失效，请重新登录。",
+   System.Net.HttpStatusCode.Forbidden=>status+"，当前账号没有批量查询权限。",
+   System.Net.HttpStatusCode.NotFound=>status+"，请确认客户端和服务端版本一致且 API 地址正确。",
+   _=>status+"，请检查服务端日志。"
+  };
+ }
+ private async void Export_Click(object sender,RoutedEventArgs e)
+ {
+  if(!Has("batchQuery.export")){BatchSummary.Text="当前账号没有导出权限";return;}
+  if(_selectedTask is null){BatchSummary.Text="请先查询或从历史中选择任务";return;}
+  var format=(sender as FrameworkElement)?.Tag?.ToString()=="original"?"original":"detail";
+  var suffix=format=="original"?"原格式":"完整格式";
+  var dialog=new SaveFileDialog{Filter="Excel 文件|*.xlsx",FileName=$"OE匹配结果-{_selectedTask}-{suffix}.xlsx"};
+  if(dialog.ShowDialog()!=true)return;
+
+  using var busy=_busyOverlay.Begin("正在整理并导出 Excel…");
+  var elapsed=System.Diagnostics.Stopwatch.StartNew();
+  var updateTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(15)};
+  updateTimer.Tick+=(_,_)=>_busyOverlay.UpdateMessage($"导出仍在进行，已等待 {Math.Floor(elapsed.Elapsed.TotalSeconds)} 秒…图片较多或 NAS 响应较慢时会需要更久");
+  updateTimer.Start();
+  try
+  {
+   using var response=await _http.GetAsync($"api/batch-query/{_selectedTask}/export?format={format}",HttpCompletionOption.ResponseHeadersRead);
+   if(!response.IsSuccessStatusCode)
+   {
+    var detail=await response.Content.ReadAsStringAsync();
+    throw new Exception(string.IsNullOrWhiteSpace(detail)?$"服务端返回 HTTP {(int)response.StatusCode}":detail);
+   }
+   await using var output=File.Create(dialog.FileName);
+   await response.Content.CopyToAsync(output);
+   BatchSummary.Text="结果已导出："+dialog.FileName;
+  }
+  catch(TaskCanceledException){BatchSummary.Text="导出等待超时或连接已中断，请检查服务端及 NAS 状态后重试。";}
+  catch(Exception ex){BatchSummary.Text="导出失败："+ex.Message;}
+  finally{updateTimer.Stop();}
+ }
+
 
  private async void BatchExportFields_Click(object sender,RoutedEventArgs e)
  {
@@ -663,11 +769,11 @@ public partial class MainWindow : Window
  private void UsersGrid_SelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e){if(UsersGrid.SelectedItem is not UserDto user)return;EditUsername.Text=user.Username;EditDisplayName.Text=user.DisplayName;EditUserPassword.Clear();EditUserRole.SelectedItem=_roles.FirstOrDefault(x=>x.Id==user.RoleId);var fixedAdmin=user.Username.Equals("admin",StringComparison.OrdinalIgnoreCase);EditUsername.IsEnabled=!fixedAdmin;EditDisplayName.IsEnabled=!fixedAdmin;EditUserRole.IsEnabled=!fixedAdmin;EditUserPassword.IsEnabled=!fixedAdmin;SaveUserButton.IsEnabled=!fixedAdmin;ToggleUserButton.IsEnabled=!fixedAdmin;ToggleUserButton.Content=user.IsActive?"停用账号":"启用账号";}
  private async Task LoadOperationLogsAsync()
  {
-  if(!_isAdministrator)return;
+  if(!_isAdministrator&&!Has("operationLogs.view"))return;
   try
   {
-   var query=new List<string>{$"page={_operationLogsPage}",$"pageSize={_operationLogsPageSize}"};if(OperationLogFrom.SelectedDate is DateTime from)query.Add("from="+Uri.EscapeDataString(from.ToString("yyyy-MM-dd")));if(OperationLogTo.SelectedDate is DateTime to)query.Add("to="+Uri.EscapeDataString(to.ToString("yyyy-MM-dd")));if(!string.IsNullOrWhiteSpace(OperationLogUsername.Text))query.Add("username="+Uri.EscapeDataString(OperationLogUsername.Text.Trim()));if(OperationLogModule.SelectedIndex>0)query.Add("module="+Uri.EscapeDataString(((System.Windows.Controls.ComboBoxItem)OperationLogModule.SelectedItem).Content.ToString()??""));if(OperationLogAction.SelectedIndex>0)query.Add("actionType="+Uri.EscapeDataString(((System.Windows.Controls.ComboBoxItem)OperationLogAction.SelectedItem).Content.ToString()??""));
-   var result=await _http.GetFromJsonAsync<OperationLogPageDto>("api/admin/operation-logs?"+string.Join("&",query))??new(0,_operationLogsPage,_operationLogsPageSize,[]);_operationLogsTotal=result.Total;OperationLogsGrid.ItemsSource=result.Items;var pages=result.Total==0?0:(int)Math.Ceiling(result.Total/(double)_operationLogsPageSize);OperationLogsPageInfo.Text=$"第 {_operationLogsPage} 页 / 共 {pages} 页 · 共 {result.Total} 条";Status.Text=$"共 {result.Total} 条日志";OperationLogDiffPanel.Visibility=Visibility.Collapsed;OperationLogBefore.Clear();OperationLogAfter.Clear();
+   var query=new List<string>{$"page={_operationLogsPage}",$"pageSize={_operationLogsPageSize}"};if(OperationLogFrom.SelectedDate is DateTime from)query.Add("from="+Uri.EscapeDataString(from.ToString("yyyy-MM-dd")));if(OperationLogTo.SelectedDate is DateTime to)query.Add("to="+Uri.EscapeDataString(to.ToString("yyyy-MM-dd")));if(!string.IsNullOrWhiteSpace(OperationLogUsername.Text))query.Add("username="+Uri.EscapeDataString(OperationLogUsername.Text.Trim()));if(OperationLogModule.SelectedIndex>0){var selected=(System.Windows.Controls.ComboBoxItem)OperationLogModule.SelectedItem;query.Add("module="+Uri.EscapeDataString(selected.Tag?.ToString()??selected.Content.ToString()??""));}if(OperationLogAction.SelectedIndex>0){var selected=(System.Windows.Controls.ComboBoxItem)OperationLogAction.SelectedItem;query.Add("actionType="+Uri.EscapeDataString(selected.Tag?.ToString()??selected.Content.ToString()??""));}
+   var result=await _http.GetFromJsonAsync<OperationLogPageDto>("api/admin/operation-logs?"+string.Join("&",query))??new(0,_operationLogsPage,_operationLogsPageSize,[]);_operationLogsTotal=result.Total;OperationLogsGrid.ItemsSource=result.Items;var pages=result.Total==0?0:(int)Math.Ceiling(result.Total/(double)_operationLogsPageSize);OperationLogsPageInfo.Text=$"第 {_operationLogsPage} 页 / 共 {pages} 页 · 共 {result.Total} 条";Status.Text=$"共 {result.Total} 条日志";OperationLogDiffPanel.Visibility=Visibility.Collapsed;OperationLogChanges.Clear();
   }
   catch(Exception ex){Status.Text="操作日志读取失败："+ex.Message;}
  }
@@ -677,10 +783,51 @@ public partial class MainWindow : Window
  private async void OperationLogsGrid_SelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e)
  {
   if(OperationLogsGrid.SelectedItem is not OperationLogRowDto row){OperationLogDiffPanel.Visibility=Visibility.Collapsed;return;}
-  try{var detail=await _http.GetFromJsonAsync<OperationLogDetailDto>($"api/admin/operation-logs/{row.Id}");OperationLogBefore.Text=PrettyJson(detail?.BeforeJson);OperationLogAfter.Text=PrettyJson(detail?.AfterJson);OperationLogDiffPanel.Visibility=Visibility.Visible;}
-  catch(Exception ex){OperationLogBefore.Text="读取变更详情失败："+ex.Message;OperationLogAfter.Clear();OperationLogDiffPanel.Visibility=Visibility.Visible;}
+  try{var detail=await _http.GetFromJsonAsync<OperationLogDetailDto>($"api/admin/operation-logs/{row.Id}");OperationLogChanges.Text=FormatOperationLogChanges(row,detail?.BeforeJson,detail?.AfterJson);OperationLogDiffPanel.Visibility=Visibility.Visible;}
+  catch(Exception ex){OperationLogChanges.Text="读取变更内容失败，请稍后重试。";Status.Text=ex.Message;OperationLogDiffPanel.Visibility=Visibility.Visible;}
  }
- private static string PrettyJson(string? value){if(string.IsNullOrWhiteSpace(value))return "—";try{return JsonSerializer.Serialize(JsonDocument.Parse(value).RootElement,new JsonSerializerOptions{WriteIndented=true});}catch{return value;}}
+ private static string FormatOperationLogChanges(OperationLogRowDto log,string? beforeJson,string? afterJson)
+ {
+  if(log.ActionType is "登录" or "密码修改" or "密码重置")return log.SummaryDisplay;
+  var before=ReadLogValues(beforeJson);var after=ReadLogValues(afterJson);var lines=new List<string>();
+  if(before is null&&after is null)return log.SummaryDisplay;
+  var names=(before?.Keys.AsEnumerable()??Enumerable.Empty<string>()).Union(after?.Keys.AsEnumerable()??Enumerable.Empty<string>(),StringComparer.Ordinal).Where(key=>!IsInternalLogField(key)).Distinct(StringComparer.Ordinal);
+  foreach(var key in names)
+  {
+   var label=TranslateLogField(key);string? oldValue=null;string? newValue=null;before?.TryGetValue(key,out oldValue);after?.TryGetValue(key,out newValue);
+   if(before is null)lines.Add($"新增：{label}为“{FormatLogValue(key,newValue)}”");
+   else if(after is null)lines.Add($"删除：{label}“{FormatLogValue(key,oldValue)}”");
+   else if(!string.Equals(oldValue,newValue,StringComparison.Ordinal))lines.Add($"{label}：{FormatLogValue(key,oldValue)} → {FormatLogValue(key,newValue)}");
+  }
+  if(lines.Count==0)return log.SummaryDisplay;
+  var verb=log.ActionType switch{"新增"=>"新增内容", "删除"=>"已删除内容", _=>"修改内容"};
+  return $"{log.DisplayObject} · {verb}{Environment.NewLine}{string.Join(Environment.NewLine,lines.Select(line=>"• "+line))}";
+ }
+ private static Dictionary<string,string?>? ReadLogValues(string? json)
+ {
+  if(string.IsNullOrWhiteSpace(json))return null;
+  try{using var document=JsonDocument.Parse(json);if(document.RootElement.ValueKind!=JsonValueKind.Object)return null;return document.RootElement.EnumerateObject().ToDictionary(property=>property.Name,property=>property.Value.ValueKind switch{JsonValueKind.Null=>null,JsonValueKind.String=>property.Value.GetString(),JsonValueKind.True=>"true",JsonValueKind.False=>"false",_=>property.Value.ToString()},StringComparer.Ordinal);}catch{return null;}
+ }
+ private static bool IsInternalLogField(string key)=>key.Equals("Id",StringComparison.OrdinalIgnoreCase)||key.EndsWith("Id",StringComparison.OrdinalIgnoreCase)||key.Contains("Json",StringComparison.OrdinalIgnoreCase)&&key!="PermissionsJson"||key.Contains("Hash",StringComparison.OrdinalIgnoreCase)||key.Contains("Token",StringComparison.OrdinalIgnoreCase)||key.Contains("Password",StringComparison.OrdinalIgnoreCase)||key.Contains("Secret",StringComparison.OrdinalIgnoreCase)||key.Contains("Credential",StringComparison.OrdinalIgnoreCase)||key is "CreatedAtUtc" or "UpdatedAtUtc" or "CreatedByUsername" or "UpdatedByUsername";
+ private static string TranslateLogField(string key)=>key switch
+ {
+  "Name"=>"名称", "Sku"=>"SKU", "Description"=>"描述", "IsActive"=>"状态", "OriginalValue"=>"原始号码", "StandardValue"=>"标准号码", "MatchKey"=>"匹配号码", "SortOrder"=>"排序", "Type"=>"字段类型", "IsPrimary"=>"主图", "Location"=>"图片位置", "OriginalName"=>"文件名", "ContentType"=>"文件类型", "FileSize"=>"文件大小", "Owner"=>"负责人", "StartDate"=>"开始日期", "DueDate"=>"预计完成日期", "CompletedDate"=>"实际完成日期", "IsCompleted"=>"完成状态", "IsBlocked"=>"阻塞状态", "Remark"=>"备注", "RoleId"=>"角色", "DisplayName"=>"显示名称", "Username"=>"用户编码", "IsAdministrator"=>"管理员", "PermissionsJson"=>"权限", "Module"=>"模块", "ActionType"=>"操作", "ObjectName"=>"对象名称", "Summary"=>"说明", _=>HumanizeLogField(key)
+ };
+ private static string HumanizeLogField(string value)
+ {
+  var result=new StringBuilder(value.Length+8);for(var index=0;index<value.Length;index++){var character=value[index];if(index>0&&char.IsUpper(character)&&!char.IsUpper(value[index-1]))result.Append(' ');result.Append(character);}return result.ToString();
+ }
+ private static string FormatLogValue(string key,string? value)
+ {
+  if(string.IsNullOrWhiteSpace(value))return "—";
+  if(key=="PermissionsJson")
+  {
+   try{return string.Join("、",(JsonSerializer.Deserialize<string[]>(value)??[]).Select(permission=>permission switch{"operationLogs.view"=>"查看操作日志","productSearch.view"=>"产品搜索查看","productArchive.view"=>"查看产品档案","productArchive.create"=>"新增产品","productArchive.edit"=>"编辑产品","productArchive.delete"=>"删除产品","categoryArchive.view"=>"查看产品分类","developmentArchive.view"=>"查看开发档案","developmentArchive.create"=>"新增开发档案","developmentArchive.edit"=>"编辑开发档案","developmentArchive.delete"=>"删除开发档案",_=>permission}));}catch{return "权限配置已更新";}
+  }
+   if(value=="true")return "是";if(value=="false")return "否";
+   if(key.Contains("日期",StringComparison.Ordinal)&&DateOnly.TryParse(value,out var calendarDate))return calendarDate.ToString("yyyy-MM-dd");
+  return DateTimeOffset.TryParse(value,out var date)?date.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"):value;
+ }
  private async void SaveUser_Click(object sender,RoutedEventArgs e){if(UsersGrid.SelectedItem is not UserDto user){_toast.Warning("请先选择用户");Status.Text="请先选择用户";return;}if(EditUserRole.SelectedItem is not RoleDto role){_toast.Warning("请选择有效角色");Status.Text="请选择有效角色";return;}var password=EditUserPassword.Password;var response=await _http.PutAsJsonAsync($"api/users/{user.Id}/profile",new UpdateUserRequest(EditUsername.Text.Trim(),EditDisplayName.Text.Trim(),string.IsNullOrWhiteSpace(password)?null:password,role.Id));if(!response.IsSuccessStatusCode){Status.Text=await response.Content.ReadAsStringAsync();return;}_toast.Success("账号信息已更新");Status.Text="用户名或密码变更后该用户需要重新登录";EditUserPassword.Clear();await LoadUsersAsync();}
  private async void ToggleUser_Click(object sender,RoutedEventArgs e){if(UsersGrid.SelectedItem is not UserDto user)return;var response=await _http.PutAsJsonAsync($"api/users/{user.Id}/status",new Dictionary<string,bool>{["isActive"]=!user.IsActive});if(!response.IsSuccessStatusCode){Status.Text=await response.Content.ReadAsStringAsync();return;}_toast.Success("账号状态已更新");await LoadUsersAsync();}
  private void PermissionMode_SelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e){if(PermissionUserPicker is null)return;var byUser=PermissionModePicker.SelectedIndex==1;PermissionUserPicker.Visibility=byUser?Visibility.Visible:Visibility.Collapsed;PermissionRolePicker.Visibility=byUser?Visibility.Collapsed:Visibility.Visible;SavePermissionsButton.Content=byUser?"保存所选用户权限":"保存所选角色权限";LoadPermissionTarget();}

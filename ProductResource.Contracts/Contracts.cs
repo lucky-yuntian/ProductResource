@@ -18,11 +18,11 @@ public sealed record UpdateDevelopmentMilestoneStageRequest(string Name, int Sor
 public sealed record UpdateDevelopmentMilestoneStageProgressRequest(string? Owner, DateOnly? StartDate, DateOnly? DueDate, DateOnly? CompletedDate, bool IsCompleted, bool IsBlocked, string? Remark = null);
 public sealed record DevelopmentStageOwnerDto(string DisplayName);
 public sealed record DevelopmentSkuLabelDto(string Label);
-public sealed record BatchCandidateDto(string Sku, string Name, string? Brand, string? Category, string? MatchedOe = null, long? ImageId = null, long ProductId = 0, IReadOnlyDictionary<string, string>? FieldValues = null);
+public sealed record BatchCandidateDto(string Sku, string Name, string? Brand, string? Category, string? MatchedOe = null, long? ImageId = null, long ProductId = 0, IReadOnlyDictionary<string, string>? FieldValues = null, IReadOnlyList<string>? Oes = null);
 public sealed record BatchResultDto(int RowNumber, string OriginalOe, string? StandardizedOe, string Status, int MatchCount, IReadOnlyList<BatchCandidateDto> Candidates, string? Error);
 public sealed record BatchTaskDto(long Id, string FileName, DateTime CreatedAtUtc, int TotalRows, int UniqueMatches, int MultipleMatches, int Unmatched, int Errors);
 public sealed record BatchTaskDetailDto(BatchTaskDto Task, IReadOnlyList<BatchResultDto> Results);
-public sealed record BatchExportFieldDto(string Key, string Name, bool IsImage = false);
+public sealed record BatchExportFieldDto(string Key, string Name, bool IsImage = false, string? SystemKey = null);
 public sealed record BatchExportFieldsDto(IReadOnlyList<BatchExportFieldDto> AvailableFields, IReadOnlyList<string> SelectedFields);
 public sealed record UpdateBatchExportFieldsRequest(IReadOnlyList<string> SelectedFields);
 public sealed record BatchQuerySettingsDto(bool FuzzyMatchEnabled, int FuzzyMatchThreshold);
@@ -73,7 +73,25 @@ public sealed record OperationLogRowDto(long Id,DateTime OccurredAtUtc,string Us
 {
  public string LocalTime=>OccurredAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
  public string DisplayUser=>string.IsNullOrWhiteSpace(DisplayName)?Username:$"{DisplayName} ({Username})";
- public string DisplayObject=>string.IsNullOrWhiteSpace(ObjectName)?$"{ObjectType} #{ObjectId}":$"{ObjectName} ({ObjectType})";
+ public string ModuleDisplay=>Module switch{"认证"=>"账号登录", "用户管理"=>"用户与权限", "产品资料"=>"产品资料", "开发资料"=>"开发资料", "批量查询"=>"批量 OE 查询", "取号器"=>"取号器", "系统设置"=>"系统设置", _=>"其他操作"};
+ public string ActionDisplay=>ActionType switch{"登录"=>"登录", "新增"=>"新增", "修改"=>"修改", "删除"=>"删除", "密码修改"=>"修改密码", "密码重置"=>"重置密码", _=>"其他操作"};
+ public string ObjectTypeDisplay=>ObjectType switch
+ {
+  "ProductEntity"=>"产品档案", "ProductFieldEntity"=>"产品资料字段", "ProductFieldOptionEntity"=>"产品资料选项", "ProductFieldValueEntity"=>"产品资料", "ProductImageEntity"=>"产品图片", "ProductOeEntity" or "OeEntity"=>"OE 号码", "CustomerNumberEntity" or "ProductCustomerNumberEntity"=>"客户号", "BrandEntity"=>"品牌", "CategoryEntity"=>"分类",
+  "DevelopmentRecordEntity"=>"开发档案", "DevelopmentFieldEntity"=>"开发资料字段", "DevelopmentFieldOptionEntity"=>"开发资料选项", "DevelopmentFieldValueEntity"=>"开发资料", "DevelopmentRecordMilestoneBindingEntity"=>"开发阶段", "DevelopmentMilestoneStageEntity"=>"里程碑阶段", "DevelopmentMilestoneStageProgressEntity"=>"阶段进度", "DevelopmentImageEntity"=>"开发档案图片",
+  "UserEntity"=>"用户", "RoleEntity"=>"角色", "BatchTaskEntity"=>"批量查询任务", "BatchResultEntity"=>"查询结果", "NumberRecordEntity"=>"取号记录", "ApplicationSettingEntity"=>"系统设置", _=>"资料"
+ };
+ public string DisplayObject=>string.IsNullOrWhiteSpace(ObjectName)?$"{ObjectTypeDisplay}{(string.IsNullOrWhiteSpace(ObjectId)?"":$" #{ObjectId}")}":$"{ObjectTypeDisplay}「{ObjectName}」";
+ public string SummaryDisplay=>ActionType switch
+ {
+  "登录"=>"登录成功",
+  "密码修改"=>"修改了账号密码",
+  "密码重置"=>"重置了账号密码",
+  "新增"=>$"新增了{DisplayObject}",
+  "删除"=>$"删除了{DisplayObject}",
+  "修改"=>$"修改了{DisplayObject}",
+  _=>"完成了一项操作"
+ };
 }
 public sealed record OperationLogDetailDto(OperationLogRowDto Log,string? BeforeJson,string? AfterJson);
 public sealed record OperationLogPageDto(int Total,int Page,int PageSize,IReadOnlyList<OperationLogRowDto> Items);

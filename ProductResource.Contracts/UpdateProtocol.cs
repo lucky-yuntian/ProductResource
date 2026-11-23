@@ -11,7 +11,7 @@ public sealed record UpdateManifest(string ReleaseId, string Version, string Pac
 
 public sealed class UpdateProtocol(HttpClient http)
 {
-    public const string Address = "http://192.168.110.53:5189";
+    public const string Address = "http://192.168.9.31:5189";
     public const string ClientId = "product-resource-client";
     public const string ClientVersion = "1.0.3";
     public const string ServerId = "product-resource-server";

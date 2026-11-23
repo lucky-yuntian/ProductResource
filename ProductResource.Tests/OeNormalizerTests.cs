@@ -107,6 +107,50 @@ public sealed class OeNormalizerTests
         Assert.Single(result.Candidates);
     }
 
+    [Fact]
+    public void BatchExport_MatchedOeHighlightsOnlyLongestMatchedSubstring()
+    {
+        using var workbook = new XLWorkbook();
+        var cell = workbook.AddWorksheet("导出").Cell(1, 1);
+        var color = XLColor.FromHtml("#C62828");
+
+        BatchQueryOperations.WriteMatchedOes(cell, "XYZ-ABC-123", "XYZ-ABC-123", "ABC12", new Dictionary<string, XLColor>
+        {
+            ["XYZABC123"] = color
+        });
+
+        Assert.Equal("XYZ-ABC-123", cell.GetString());
+        var highlighted = string.Concat(cell.GetRichText().Where(run => run.FontColor == color).Select(run => run.Text));
+        Assert.Equal("ABC12", highlighted);
+    }
+
+    [Fact]
+    public void BatchExport_MatchedOeWithoutValuesShowsNoMatchText()
+    {
+        using var workbook = new XLWorkbook();
+        var cell = workbook.AddWorksheet("导出").Cell(1, 1);
+
+        BatchQueryOperations.WriteMatchedOes(cell, null, null, "ABC123", new Dictionary<string, XLColor>());
+
+        Assert.Equal("无", cell.GetString());
+    }
+
+    [Fact]
+    public void BatchExport_ShowsAllCandidateOesAndColorsOnlyMatchedFragment()
+    {
+        using var workbook = new XLWorkbook();
+        var cell = workbook.AddWorksheet("导出").Cell(1, 1);
+        var color = XLColor.FromHtml("#1565C0");
+
+        BatchQueryOperations.WriteMatchedOes(cell, "XYZ-ABC-123；OTHER-55", "XYZ-ABC-123", "ABC12",
+            new Dictionary<string, XLColor> { ["XYZABC123"] = color });
+
+        Assert.Equal("XYZ-ABC-123；OTHER-55", cell.GetString());
+        var runs = cell.GetRichText().ToArray();
+        Assert.Equal("ABC12", string.Concat(runs.Where(run => run.FontColor == color).Select(run => run.Text)));
+        Assert.Contains(runs, run => run.Text == "OTHER-55" && run.FontColor == XLColor.Black);
+    }
+
     [Theory]
     [InlineData("制动分泵 OE", true)]
     [InlineData("OE号码", true)]

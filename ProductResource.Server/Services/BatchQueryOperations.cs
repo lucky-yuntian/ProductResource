@@ -7,6 +7,7 @@ using System.Linq.Expressions;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.VisualBasic.FileIO;
 using ProductResource.Contracts;
 
@@ -15,6 +16,7 @@ namespace ProductResource.Server.Services;
 public static class BatchQueryOperations
 {
     private const string ExcelMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private static readonly XLColor HitOeColor = XLColor.FromHtml("#1565C0");
 
     private sealed record InputRow(string Sheet, int Row, string OriginalOe, string[] Oes);
     private sealed record CandidateMatch(long ProductId, string Sku, string Name, string? Brand, string? Category,
@@ -23,7 +25,24 @@ public static class BatchQueryOperations
     private sealed record ExportRow(int RowNumber, string? SheetName, int? SourceRow, string OriginalOe,
         string StandardizedOe, string Status, int MatchCount, IReadOnlyList<BatchCandidateDto> Candidates, string? Error);
 
-    public static async Task<IResult> ProcessAsync(HttpRequest request, ResourceDb db, long userId)
+    public static async Task<IResult> ProcessAsync(HttpRequest request, ResourceDb db, long userId, ILogger logger)
+    {
+        try
+        {
+            return await ProcessCoreAsync(request, db, userId);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "批量 OE 查询失败，操作者 {UserId}", userId);
+            var detail = exception.GetBaseException().Message;
+            var message = string.IsNullOrWhiteSpace(detail)
+                ? "服务器处理批量 OE 查询时发生未知错误，请查看服务端日志。"
+                : "批量 OE 查询失败：" + detail;
+            return Results.Text(message, "text/plain; charset=utf-8", statusCode: StatusCodes.Status500InternalServerError);
+        }
+    }
+
+    private static async Task<IResult> ProcessCoreAsync(HttpRequest request, ResourceDb db, long userId)
     {
         if (!request.HasFormContentType)
             return Results.BadRequest("请上传 Excel 或 CSV 文件");
@@ -32,7 +51,7 @@ public static class BatchQueryOperations
         if (form.Files.Count == 0) return Results.BadRequest("请上传 Excel 或 CSV 文件");
         var savedSettings = await db.Users.AsNoTracking().Where(user => user.Id == userId)
             .Select(user => new BatchQuerySettingsDto(user.BatchFuzzyMatchEnabled, user.BatchFuzzyMatchThreshold))
-            .FirstOrDefaultAsync() ?? new BatchQuerySettingsDto(false, 80);
+            .FirstOrDefaultAsync() ?? new BatchQuerySettingsDto(false, 95);
         var fuzzyEnabled = bool.TryParse(form["fuzzyMatchEnabled"], out var submittedEnabled)
             ? submittedEnabled : savedSettings.FuzzyMatchEnabled;
         var fuzzyThreshold = int.TryParse(form["fuzzyMatchThreshold"], out var submittedThreshold)
@@ -142,7 +161,7 @@ public static class BatchQueryOperations
                         link.Oe.StandardValue,
                         link.Product.Images.OrderByDescending(image => image.IsPrimary)
                             .ThenBy(image => image.SortOrder).Select(image => (long?)image.Id).FirstOrDefault(),
-                        link.Product.FieldValues.Where(value => value.Field.IsActive && value.Field.SystemKey == null)
+                        link.Product.FieldValues.Where(value => value.Field.IsActive)
                             .Select(value => new FieldValueSnapshot(value.FieldId, value.Value)).ToList())).ToArray();
                 var candidates = MergeCandidates(matches.GroupBy(match => match.ProductId).Select(group =>
                 {
@@ -151,6 +170,24 @@ public static class BatchQueryOperations
                         string.Join("；", group.Select(match => match.MatchedOe).Distinct(StringComparer.OrdinalIgnoreCase)),
                         first.ImageId, first.ProductId, first.FieldValues.ToDictionary(value => value.FieldId.ToString(), value => value.Value));
                 }));
+                if (candidates.Length > 0)
+                {
+                    var productIds = candidates.Select(candidate => candidate.ProductId).ToArray();
+                    var allOes = await db.ProductOes.AsNoTracking()
+                        .Where(link => productIds.Contains(link.ProductId))
+                        .Select(link => new { link.ProductId, link.OriginalValue })
+                        .ToListAsync();
+                    var oesByProduct = allOes.GroupBy(link => link.ProductId)
+                        .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)group
+                            .Select(link => link.OriginalValue)
+                            .Where(value => !string.IsNullOrWhiteSpace(value))
+                            .Distinct(StringComparer.OrdinalIgnoreCase)
+                            .ToArray());
+                    candidates = candidates.Select(candidate => candidate with
+                    {
+                        Oes = oesByProduct.GetValueOrDefault(candidate.ProductId) ?? []
+                    }).ToArray();
+                }
                 var invalid = keys.Length == 0;
                 var status = invalid ? "Error" : candidates.Length switch
                 {
@@ -187,8 +224,11 @@ public static class BatchQueryOperations
 
     public static async Task<IResult> ExportAsync(long id, HttpRequest request, ResourceDb db, ServerConfig config, long userId, bool isAdmin)
     {
+        using var exportTimeout = CancellationTokenSource.CreateLinkedTokenSource(request.HttpContext.RequestAborted);
+        exportTimeout.CancelAfter(TimeSpan.FromMinutes(5));
+        var cancellationToken = exportTimeout.Token;
         var task = await db.BatchTasks.Include(value => value.Results)
-            .FirstOrDefaultAsync(value => value.Id == id && (value.UserId == userId || isAdmin));
+            .FirstOrDefaultAsync(value => value.Id == id && (value.UserId == userId || isAdmin), cancellationToken);
         if (task is null)
             return Results.NotFound();
 
@@ -199,20 +239,29 @@ public static class BatchQueryOperations
         if (original && task.SourceWorkbook is null)
             return Results.BadRequest("该历史任务创建于原格式导出功能上线前，请重新导入文件后导出原格式");
 
-        using var workbook = original
-            ? new XLWorkbook(new MemoryStream(task.SourceWorkbook!))
-            : new XLWorkbook();
-        var imageCache = new Dictionary<long, byte[]?>();
-        var selectedFields = await GetSelectedExportFieldsAsync(db);
-        if (original)
-            await FillOriginalWorkbookAsync(workbook, task, db, config, imageCache, selectedFields);
-        else
-            await CreateDetailWorkbookAsync(workbook, task, db, config, imageCache, selectedFields);
+        try
+        {
+            using var workbook = original
+                ? new XLWorkbook(new MemoryStream(task.SourceWorkbook!))
+                : new XLWorkbook();
+            var imageCache = new Dictionary<long, byte[]?>();
+            var selectedFields = await GetSelectedExportFieldsAsync(db);
+            // 候选产品组内固定展示该产品的 OE。
+            if (original)
+                await FillOriginalWorkbookAsync(workbook, task, db, config, imageCache, selectedFields, cancellationToken);
+            else
+                await CreateDetailWorkbookAsync(workbook, task, db, config, imageCache, selectedFields, cancellationToken);
 
-        using var output = new MemoryStream();
-        workbook.SaveAs(output);
-        var suffix = original ? "原格式" : "完整匹配";
-        return Results.File(output.ToArray(), ExcelMime, $"OE匹配结果-{task.Id}-{suffix}.xlsx");
+            cancellationToken.ThrowIfCancellationRequested();
+            using var output = new MemoryStream();
+            workbook.SaveAs(output);
+            var suffix = original ? "原格式" : "完整匹配";
+            return Results.File(output.ToArray(), ExcelMime, $"OE匹配结果-{task.Id}-{suffix}.xlsx");
+        }
+        catch (OperationCanceledException) when (!request.HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            return Results.Problem("导出耗时超过 5 分钟，服务端已停止本次导出。请减少候选图片或拆分文件后重试。", statusCode: StatusCodes.Status504GatewayTimeout);
+        }
     }
 
     private static XLWorkbook LoadCsv(byte[] bytes)
@@ -290,24 +339,39 @@ public static class BatchQueryOperations
     {
         var available = await GetAvailableExportFieldsAsync(db);
         var setting = await db.ApplicationSettings.AsNoTracking().FirstOrDefaultAsync(value => value.Key == "BatchQueryExportFields");
-        var selected = System.Text.Json.JsonSerializer.Deserialize<string[]>(setting?.Value ?? "[\"sku\",\"matchedOe\",\"name\",\"image\"]") ?? [];
-        return new(available, selected.Intersect(available.Select(value => value.Key), StringComparer.Ordinal).Distinct(StringComparer.Ordinal).ToArray());
+        var stored = System.Text.Json.JsonSerializer.Deserialize<string[]>(setting?.Value ?? "[]") ?? [];
+        var fieldsBySystemKey = available.Where(field => field.SystemKey is not null).ToDictionary(field => field.SystemKey!, field => field.Key, StringComparer.Ordinal);
+        var selected = new List<string>();
+        foreach (var key in stored)
+        {
+            // 旧配置里的系统字段名迁移到字段档案 ID；已删除字段不再显示。
+            var resolved = fieldsBySystemKey.GetValueOrDefault(key) ?? key;
+            if (available.Any(field => field.Key == resolved) && !selected.Contains(resolved, StringComparer.Ordinal)) selected.Add(resolved);
+        }
+        if (setting is null && selected.Count == 0)
+        {
+            var skuKey = fieldsBySystemKey.GetValueOrDefault("sku");
+            if (skuKey is not null) selected.Add(skuKey);
+            if (available.Any(field => field.Key == "image")) selected.Add("image");
+        }
+        return new(available, selected);
     }
 
     public static async Task<BatchExportFieldDto[]> GetAvailableExportFieldsAsync(ResourceDb db)
     {
-        var fields = await db.ProductFields.AsNoTracking().Where(field => field.IsActive && field.SystemKey == null)
-            .OrderBy(field => field.Id).Select(field => new BatchExportFieldDto("field:" + field.Id, field.Name)).ToArrayAsync();
-        return [
-            new("sku", "内部 SKU"), new("matchedOe", "匹配 OE"), new("name", "产品名称"),
-            new("brand", "品牌"), new("category", "分类"), new("image", "产品图片", true), .. fields
-        ];
+        var fields = await db.ProductFields.AsNoTracking().Where(field => field.IsActive)
+            .OrderBy(field => field.Id)
+            .Select(field => new BatchExportFieldDto("field:" + field.Id, field.Name, false, field.SystemKey)).ToArrayAsync();
+        return [.. fields, new("image", "产品图片", true)];
     }
 
     public static async Task<BatchExportFieldDto[]> GetSelectedExportFieldsAsync(ResourceDb db)
     {
         var configuration = await GetExportFieldsAsync(db);
-        return configuration.AvailableFields.Where(field => configuration.SelectedFields.Contains(field.Key, StringComparer.Ordinal)).ToArray();
+        var selected = configuration.AvailableFields.Where(field => configuration.SelectedFields.Contains(field.Key, StringComparer.Ordinal)).ToList();
+        var skuIndex = selected.FindIndex(field => field.SystemKey == "sku");
+        selected.Insert(skuIndex >= 0 ? skuIndex + 1 : 0, new BatchExportFieldDto("matchedOe", "OE 号"));
+        return selected.ToArray();
     }
 
     public static IReadOnlyList<BatchResultDto> ToResultDtos(BatchTaskEntity task)
@@ -329,8 +393,11 @@ public static class BatchQueryOperations
                 MatchedOe = string.Join("；", candidateGroup.Select(candidate => candidate.MatchedOe)
                     .Where(value => !string.IsNullOrWhiteSpace(value)).SelectMany(value => value!.Split('；'))
                     .Distinct(StringComparer.OrdinalIgnoreCase)),
+                Oes = candidateGroup.SelectMany(candidate => candidate.Oes ?? [])
+                    .Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
                 FieldValues = candidateGroup.SelectMany(candidate => candidate.FieldValues ?? new Dictionary<string, string>())
-                    .GroupBy(value => value.Key, StringComparer.Ordinal).ToDictionary(value => value.Key, value => value.First().Value)
+                    .GroupBy(value => value.Key, StringComparer.Ordinal).ToDictionary(value => value.Key, value => value.First().Value),
             };
         }).OrderBy(candidate => candidate.Sku, StringComparer.OrdinalIgnoreCase).ToArray();
 
@@ -365,11 +432,42 @@ public static class BatchQueryOperations
         return values.Length == 0 ? null : string.Join(Environment.NewLine, values);
     }
 
+    private static async Task<List<ExportRow>> BuildExportRowsForExportAsync(BatchTaskEntity task,
+        XLWorkbook? sourceWorkbook, ResourceDb db, CancellationToken cancellationToken)
+    {
+        var rows = BuildExportRows(task, sourceWorkbook);
+        var missingOeIds = rows.SelectMany(row => row.Candidates)
+            .Where(candidate => candidate.Oes is null && candidate.ProductId > 0)
+            .Select(candidate => candidate.ProductId)
+            .Distinct()
+            .ToArray();
+        if (missingOeIds.Length == 0) return rows;
+
+        var allOes = await db.ProductOes.AsNoTracking()
+            .Where(link => missingOeIds.Contains(link.ProductId))
+            .Select(link => new { link.ProductId, link.OriginalValue })
+            .ToListAsync(cancellationToken);
+        var oesByProduct = allOes.GroupBy(link => link.ProductId)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)group
+                .Select(link => link.OriginalValue)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray());
+        return rows.Select(row => row with
+        {
+            Candidates = row.Candidates.Select(candidate => candidate.Oes is not null
+                ? candidate
+                : candidate with { Oes = oesByProduct.GetValueOrDefault(candidate.ProductId) ?? [] })
+                .ToArray()
+        }).ToList();
+    }
+
     private static async Task CreateDetailWorkbookAsync(XLWorkbook workbook, BatchTaskEntity task, ResourceDb db,
-        ServerConfig config, Dictionary<long, byte[]?> imageCache, BatchExportFieldDto[] selectedFields)
+        ServerConfig config, Dictionary<long, byte[]?> imageCache, BatchExportFieldDto[] selectedFields, CancellationToken cancellationToken)
     {
         using var source = task.SourceWorkbook is null ? null : new XLWorkbook(new MemoryStream(task.SourceWorkbook));
-        var rows = BuildExportRows(task, source);
+        var rows = await BuildExportRowsForExportAsync(task, source, db, cancellationToken);
+        var hitOeColors = CreateHitOeColorMap(rows);
         var sheet = workbook.AddWorksheet("完整匹配");
         var maxCandidates = rows.Select(row => row.Candidates.Count).DefaultIfEmpty(0).Max();
         var headers = FixedExportHeaders().Concat(CandidateHeaders(selectedFields, maxCandidates)).ToArray();
@@ -379,23 +477,25 @@ public static class BatchQueryOperations
         var rowNumber = 2;
         foreach (var result in rows)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             WriteFixedExportValues(sheet, rowNumber, result);
             for (var candidateIndex = 0; candidateIndex < result.Candidates.Count; candidateIndex++)
                 await WriteCandidateFieldsAsync(sheet, rowNumber, FixedExportHeaders().Length + candidateIndex * selectedFields.Length + 1,
-                    result.Candidates[candidateIndex], selectedFields, db, config, imageCache);
+                    result.Candidates[candidateIndex], selectedFields, result.OriginalOe, hitOeColors, db, config, imageCache, cancellationToken);
             StyleExportRow(sheet, rowNumber, headers.Length);
             rowNumber++;
         }
-        if (headers.Length > 0) sheet.Columns(1, headers.Length).Width = 22;
+        if (headers.Length > 0) AutoSizeExportColumns(sheet, 1, headers.Length, rowNumber - 1);
         sheet.SheetView.FreezeRows(1);
     }
 
     private static async Task FillOriginalWorkbookAsync(XLWorkbook workbook, BatchTaskEntity task, ResourceDb db,
-        ServerConfig config, Dictionary<long, byte[]?> imageCache, BatchExportFieldDto[] selectedFields)
+        ServerConfig config, Dictionary<long, byte[]?> imageCache, BatchExportFieldDto[] selectedFields, CancellationToken cancellationToken)
     {
         // 原格式保留客户行，固定匹配信息和各候选产品信息均追加到同一行。
-        var rows = BuildExportRows(task, workbook);
-        var originalCandidateFields = selectedFields.Where(field => field.Key != "matchedOe").ToArray();
+        var rows = await BuildExportRowsForExportAsync(task, workbook, db, cancellationToken);
+        var hitOeColors = CreateHitOeColorMap(rows);
+        var originalCandidateFields = selectedFields;
         foreach (var sheet in workbook.Worksheets)
         {
             var sheetRows = rows.Where(row => row.SheetName == sheet.Name && row.SourceRow is not null).ToArray();
@@ -407,30 +507,30 @@ public static class BatchQueryOperations
             StyleHeader(sheet.Range(1, firstColumn, 1, firstColumn + headers.Length - 1));
             foreach (var result in sheetRows)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var targetRow = result.SourceRow!.Value;
                 WriteOriginalExportValues(sheet, targetRow, result, firstColumn - 1);
                 for (var candidateIndex = 0; candidateIndex < result.Candidates.Count; candidateIndex++)
                     await WriteCandidateFieldsAsync(sheet, targetRow,
                         firstColumn + OriginalExportHeaders().Length + candidateIndex * originalCandidateFields.Length,
-                        result.Candidates[candidateIndex], originalCandidateFields, db, config, imageCache);
+                        result.Candidates[candidateIndex], originalCandidateFields, result.OriginalOe, hitOeColors, db, config, imageCache, cancellationToken);
                 StyleExportRow(sheet, targetRow, headers.Length, firstColumn - 1);
             }
             sheet.Row(1).Height = 36;
-            sheet.Columns(firstColumn, firstColumn + headers.Length - 1).Width = 22;
+            AutoSizeExportColumns(sheet, firstColumn, firstColumn + headers.Length - 1, sheetRows.Max(row => row.SourceRow!.Value));
         }
     }
 
-    private static string[] OriginalExportHeaders() => ["标准 OE", "匹配状态", "匹配数量", "错误"];
+    private static string[] OriginalExportHeaders() => ["匹配状态", "匹配数量", "错误"];
 
     private static void WriteOriginalExportValues(IXLWorksheet sheet, int row, ExportRow result, int columnOffset)
     {
-        sheet.Cell(row, columnOffset + 1).Value = result.Candidates.Count == 0 ? "无" : result.StandardizedOe;
-        sheet.Cell(row, columnOffset + 2).Value = StatusText(result.Status);
-        sheet.Cell(row, columnOffset + 3).Value = result.MatchCount;
-        sheet.Cell(row, columnOffset + 4).Value = result.Error;
+        sheet.Cell(row, columnOffset + 1).Value = StatusText(result.Status);
+        sheet.Cell(row, columnOffset + 2).Value = result.MatchCount;
+        sheet.Cell(row, columnOffset + 3).Value = result.Error;
     }
 
-    private static string[] FixedExportHeaders() => ["源工作表", "源行号", "原始 OE", "标准 OE", "匹配状态", "匹配数量", "错误"];
+    private static string[] FixedExportHeaders() => ["源工作表", "源行号", "原始 OE", "匹配状态", "匹配数量", "错误"];
 
     private static string[] CandidateHeaders(BatchExportFieldDto[] selectedFields, int candidateCount)
     {
@@ -446,15 +546,32 @@ public static class BatchQueryOperations
         sheet.Cell(row, columnOffset + 1).Value = result.SheetName;
         sheet.Cell(row, columnOffset + 2).Value = result.SourceRow;
         sheet.Cell(row, columnOffset + 3).Value = result.OriginalOe;
-        sheet.Cell(row, columnOffset + 4).Value = result.Candidates.Count == 0 ? "无" : result.StandardizedOe;
-        sheet.Cell(row, columnOffset + 5).Value = StatusText(result.Status);
-        sheet.Cell(row, columnOffset + 6).Value = result.MatchCount;
-        sheet.Cell(row, columnOffset + 7).Value = result.Error;
+        sheet.Cell(row, columnOffset + 4).Value = StatusText(result.Status);
+        sheet.Cell(row, columnOffset + 5).Value = result.MatchCount;
+        sheet.Cell(row, columnOffset + 6).Value = result.Error;
     }
 
+    // 同一工作簿中的 OE 按标准值排序分配颜色，重复 OE 保持同色且不受行顺序影响。
+    private static IReadOnlyDictionary<string, XLColor> CreateHitOeColorMap(IEnumerable<ExportRow> rows)
+    {
+        var keys = rows.SelectMany(row => SplitHitOes(row.StandardizedOe))
+            .Select(value => OeNormalizer.Normalize(value).Key)
+            .Where(value => value.Length > 0)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(value => value, StringComparer.Ordinal)
+            .ToArray();
+        return keys.ToDictionary(key => key, _ => HitOeColor, StringComparer.Ordinal);
+    }
+
+    private static string[] SplitHitOes(string? value) => string.IsNullOrWhiteSpace(value)
+        ? []
+        : value.Split(['；', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
     private static async Task WriteCandidateFieldsAsync(IXLWorksheet sheet, int row, int firstColumn,
-        BatchCandidateDto candidate, BatchExportFieldDto[] selectedFields, ResourceDb db, ServerConfig config,
-        Dictionary<long, byte[]?> imageCache)
+        BatchCandidateDto candidate, BatchExportFieldDto[] selectedFields, string originalOe,
+        IReadOnlyDictionary<string, XLColor> hitOeColors, ResourceDb db, ServerConfig config,
+        Dictionary<long, byte[]?> imageCache, CancellationToken cancellationToken)
     {
         for (var index = 0; index < selectedFields.Length; index++)
         {
@@ -462,19 +579,26 @@ public static class BatchQueryOperations
             var cell = sheet.Cell(row, firstColumn + index);
             switch (key)
             {
-                case "sku": cell.Value = candidate.Sku; break;
-                case "matchedOe": cell.Value = candidate.MatchedOe ?? "无"; break;
-                case "name": cell.Value = candidate.Name; break;
-                case "brand": cell.Value = candidate.Brand ?? ""; break;
-                case "category": cell.Value = candidate.Category ?? ""; break;
+                case "matchedOe": WriteMatchedOes(cell,
+                    candidate.Oes is { Count: > 0 } ? string.Join("；", candidate.Oes) : candidate.MatchedOe,
+                    candidate.MatchedOe, originalOe, hitOeColors); break;
                 case "image":
                     if (candidate.ImageId is null) cell.Value = "无图片";
-                    else if (!await EmbedImageAsync(sheet, row, firstColumn + index, candidate.ImageId.Value, db, config, imageCache))
+                    else if (!await EmbedImageAsync(sheet, row, firstColumn + index, candidate.ImageId.Value, db, config, imageCache, cancellationToken))
                         cell.Value = "图片不可读取";
                     break;
                 default:
                     if (key.StartsWith("field:", StringComparison.Ordinal))
-                        cell.Value = candidate.FieldValues?.GetValueOrDefault(key[6..]) ?? "";
+                    {
+                        var value = candidate.FieldValues?.GetValueOrDefault(key[6..]);
+                        var fallback = selectedFields[index].SystemKey switch
+                        {
+                            "sku" => candidate.Sku,
+                            "brand" => candidate.Brand ?? "",
+                            _ => ""
+                        };
+                        cell.Value = value ?? fallback;
+                    }
                     break;
             }
         }
@@ -487,26 +611,48 @@ public static class BatchQueryOperations
         range.Style.Alignment.WrapText = true;
         range.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
         range.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        range.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        range.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
         sheet.Row(row).Height = 56;
     }
 
     private static async Task<bool> EmbedImageAsync(IXLWorksheet sheet, int row, int column, long imageId,
-        ResourceDb db, ServerConfig config, Dictionary<long, byte[]?> imageCache)
+        ResourceDb db, ServerConfig config, Dictionary<long, byte[]?> imageCache, CancellationToken cancellationToken)
     {
         // NAS 路径需限制在配置根目录内；图片内容缓存到本次导出结束。
         if (!imageCache.TryGetValue(imageId, out var bytes))
         {
-            var image = await db.Images.AsNoTracking().FirstOrDefaultAsync(value => value.Id == imageId);
-            if (image is not null && image.SourceType.Equals("Nas", StringComparison.OrdinalIgnoreCase))
+            try
             {
-                var root = Path.GetFullPath(config.NasPath);
-                var rootPrefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
-                var path = Path.GetFullPath(Path.Combine(root, image.Location));
-                if (path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) && File.Exists(path))
-                    bytes = await File.ReadAllBytesAsync(path);
+                var image = await db.Images.AsNoTracking().FirstOrDefaultAsync(value => value.Id == imageId, cancellationToken);
+                if (image is not null && image.SourceType.Equals("Nas", StringComparison.OrdinalIgnoreCase))
+                {
+                    var root = Path.GetFullPath(config.NasPath);
+                    var rootPrefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
+                    var path = Path.GetFullPath(Path.Combine(root, image.Location));
+                    if (path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        using var imageTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                        imageTimeout.CancelAfter(TimeSpan.FromSeconds(8));
+                        bytes = await File.ReadAllBytesAsync(path, imageTimeout.Token);
+                    }
+                }
+                else if (image is not null && image.SourceType.Equals("Url", StringComparison.OrdinalIgnoreCase))
+                    bytes = await DownloadPublicImageAsync(image.Location, cancellationToken);
             }
-            else if (image is not null && image.SourceType.Equals("Url", StringComparison.OrdinalIgnoreCase))
-                bytes = await DownloadPublicImageAsync(image.Location);
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // 单张图片读取超时不应阻止整个 Excel 导出。
+                bytes = null;
+            }
+            catch (IOException)
+            {
+                bytes = null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                bytes = null;
+            }
             imageCache[imageId] = bytes;
         }
         if (bytes is null || bytes.Length == 0)
@@ -522,6 +668,10 @@ public static class BatchQueryOperations
             picture.Height = Math.Max(1, (int)Math.Round(picture.Height * scale));
             return true;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch
         {
             return false;
@@ -532,7 +682,7 @@ public static class BatchQueryOperations
         System.Text.Json.JsonSerializer.Deserialize<List<BatchCandidateDto>>(result.CandidatesJson) ?? [];
 
     // 外链图片仅访问公网 80/443 端口并固定到已验证的公网 IP，防止导出形成内网代理。
-    private static async Task<byte[]?> DownloadPublicImageAsync(string location)
+    private static async Task<byte[]?> DownloadPublicImageAsync(string location, CancellationToken cancellationToken)
     {
         if (!Uri.TryCreate(location, UriKind.Absolute, out var uri) ||
             uri.Scheme is not ("http" or "https") ||
@@ -540,7 +690,9 @@ public static class BatchQueryOperations
             return null;
         try
         {
-            var addresses = await Dns.GetHostAddressesAsync(uri.DnsSafeHost);
+            using var imageTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            imageTimeout.CancelAfter(TimeSpan.FromSeconds(8));
+            var addresses = await Dns.GetHostAddressesAsync(uri.DnsSafeHost, imageTimeout.Token);
             var address = addresses.FirstOrDefault(IsPublicAddress);
             if (address is null)
                 return null;
@@ -551,7 +703,7 @@ public static class BatchQueryOperations
                 var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
                 try
                 {
-                    await socket.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), cancellationToken);
+                    await socket.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), imageTimeout.Token);
                     return new NetworkStream(socket, ownsSocket: true);
                 }
                 catch
@@ -561,7 +713,7 @@ public static class BatchQueryOperations
                 }
             };
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8), MaxResponseContentBufferSize = 10 * 1024 * 1024 };
-            using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead);
+            using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, imageTimeout.Token);
             if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength is > 10_485_760 ||
                 response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
                 return null;
@@ -570,10 +722,10 @@ public static class BatchQueryOperations
             var buffer = new byte[81920];
             while (true)
             {
-                var read = await input.ReadAsync(buffer);
+                var read = await input.ReadAsync(buffer.AsMemory(), imageTimeout.Token);
                 if (read == 0) break;
                 if (output.Length + read > 10 * 1024 * 1024) return null;
-                await output.WriteAsync(buffer.AsMemory(0, read));
+                await output.WriteAsync(buffer.AsMemory(0, read), imageTimeout.Token);
             }
             return output.ToArray();
         }
@@ -614,6 +766,104 @@ public static class BatchQueryOperations
     {
         range.Style.Font.Bold = true;
         range.Style.Alignment.WrapText = true;
+        range.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        range.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
         range.Style.Fill.BackgroundColor = XLColor.LightBlue;
+        range.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        range.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+    }
+
+    private static void AutoSizeExportColumns(IXLWorksheet sheet, int firstColumn, int lastColumn, int lastRow)
+    {
+        for (var column = firstColumn; column <= lastColumn; column++)
+        {
+            var excelColumn = sheet.Column(column);
+            excelColumn.AdjustToContents(1, Math.Max(1, lastRow));
+            var header = sheet.Cell(1, column).GetString();
+            excelColumn.Width = header.StartsWith("产品图片", StringComparison.Ordinal)
+                ? 16
+                : Math.Clamp(excelColumn.Width, 10, 32);
+        }
+    }
+
+    // 只给候选 OE 与客户输入共同包含的最长连续片段着色。
+    public static void WriteMatchedOes(IXLCell cell, string? candidateOes, string? matchedOes, string originalOe,
+        IReadOnlyDictionary<string, XLColor> hitOeColors)
+    {
+        var oes = OeQueryParser.Split(candidateOes);
+        if (oes.Length == 0)
+        {
+            cell.Value = "无";
+            return;
+        }
+
+        var inputKeys = OeQueryParser.Split(originalOe).Select(value => OeNormalizer.Normalize(value).Key)
+            .Where(value => value.Length > 0).ToArray();
+        var matchedKeys = OeQueryParser.Split(matchedOes).Select(value => OeNormalizer.Normalize(value).Key)
+            .Where(value => value.Length > 0).ToHashSet(StringComparer.Ordinal);
+        var richText = cell.GetRichText();
+        for (var index = 0; index < oes.Length; index++)
+        {
+            if (index > 0) richText.AddText("；").SetFontColor(XLColor.DarkGray);
+            var value = oes[index];
+            var key = OeNormalizer.Normalize(value).Key;
+            var positions = GetKeyCharacterPositions(value);
+            if (!matchedKeys.Contains(key))
+            {
+                richText.AddText(value);
+                continue;
+            }
+            var (start, length) = FindLongestCommonRun(inputKeys, key);
+            var color = hitOeColors.GetValueOrDefault(key, XLColor.DarkRed);
+            for (var charIndex = 0; charIndex < value.Length;)
+            {
+                var keyIndex = positions.IndexOf(charIndex);
+                var highlighted = keyIndex >= start && keyIndex < start + length;
+                var runStart = charIndex++;
+                while (charIndex < value.Length)
+                {
+                    var nextKeyIndex = positions.IndexOf(charIndex);
+                    if ((nextKeyIndex >= start && nextKeyIndex < start + length) != highlighted) break;
+                    charIndex++;
+                }
+                var run = richText.AddText(value[runStart..charIndex]);
+                if (highlighted) run.SetFontColor(color);
+            }
+        }
+    }
+
+    private static (int Start, int Length) FindLongestCommonRun(string[] inputs, string candidateKey)
+    {
+        var bestStart = 0;
+        var bestLength = 0;
+        foreach (var input in inputs)
+        {
+            var previous = new int[candidateKey.Length + 1];
+            for (var inputIndex = 1; inputIndex <= input.Length; inputIndex++)
+            {
+                var current = new int[candidateKey.Length + 1];
+                for (var candidateIndex = 1; candidateIndex <= candidateKey.Length; candidateIndex++)
+                {
+                    if (input[inputIndex - 1] != candidateKey[candidateIndex - 1]) continue;
+                    current[candidateIndex] = previous[candidateIndex - 1] + 1;
+                    if (current[candidateIndex] > bestLength)
+                    {
+                        bestLength = current[candidateIndex];
+                        bestStart = candidateIndex - bestLength;
+                    }
+                }
+                previous = current;
+            }
+        }
+        return (bestStart, bestLength);
+    }
+
+    private static List<int> GetKeyCharacterPositions(string value)
+    {
+        var positions = new List<int>();
+        for (var index = 0; index < value.Length; index++)
+            foreach (var _ in OeNormalizer.Normalize(value[index].ToString()).Key)
+                positions.Add(index);
+        return positions;
     }
 }

@@ -9,8 +9,6 @@ namespace ProductResource.Client;
 // 只读富文本保留字段高亮，同时支持鼠标选择和 Ctrl+C。
 public sealed class SelectableDetailText : RichTextBox
 {
-    private static readonly Brush OeMatchBrush = new SolidColorBrush(Color.FromRgb(21, 101, 192));
-
     public string Text
     {
         get => new TextRange(Document.ContentStart, Document.ContentEnd).Text.TrimEnd('\r', '\n');
@@ -76,7 +74,8 @@ public sealed class SelectableDetailText : RichTextBox
                         paragraph.Inlines.Add(new Run(value[offset..start]) { Foreground = Brushes.Black });
                     paragraph.Inlines.Add(new Run(value.Substring(start, length))
                     {
-                        Foreground = OeMatchBrush,
+                        Background = Brushes.Gold,
+                        Foreground = Brushes.Black,
                         FontWeight = FontWeights.SemiBold
                     });
                     offset = start + length;
